@@ -16,7 +16,8 @@ nix/flake-modules/ # flake parts: devshell.nix, treefmt.nix
 - `direnv exec .`: run commands
 - `nix fmt`: format (run after every source edit)
 - `nix flake check`: validate flake outputs (CI)
-- `dms ipc call plugins reload <pluginId>`: hot-reload a symlinked plugin
+- `deploy [pluginDir...]`: symlink into the running shell, enable, reload (`scripts/deploy.sh`)
+- `dms ipc call plugins reload <pluginId>`: hot-reload after edits
 
 ## Plugins
 
@@ -28,4 +29,4 @@ nix/flake-modules/ # flake parts: devshell.nix, treefmt.nix
 
 ## Nix
 
-- Formatters (`treefmt-nix`): `nixfmt`, `deadnix`+`statix` (lint), `oxfmt`, `qmlformat`.
+- Formatters (`treefmt-nix`): `nixfmt`, `deadnix`+`statix` (lint), `shfmt`, `oxfmt`, `qmlformat`.

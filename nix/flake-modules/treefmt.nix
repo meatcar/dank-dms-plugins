@@ -28,6 +28,8 @@
         deadnix.enable = true;
         # highlight antipaterns in nix code
         statix.enable = true;
+        ## Shell
+        shfmt.enable = true;
         ## Everything else
         oxfmt.enable = true;
       };

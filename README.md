@@ -13,9 +13,8 @@ as a monorepo entry (`repo` + `path`).
 ## Development
 
 ```sh
-ln -s $PWD/<pluginDir> ~/.config/DankMaterialShell/plugins/<pluginDir>
+deploy [pluginDir...]                    # symlink into the running shell, enable, reload
 dms ipc call plugins reload <pluginId>   # after each edit
-dms ipc call plugins status <pluginId>
 ```
 
 `nix fmt` formats nix, json, markdown, and qml. `nix flake check` is what CI runs.

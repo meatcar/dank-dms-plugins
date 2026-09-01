@@ -22,6 +22,11 @@
           ++ [
             nil # nix lsp
             qt6.qtdeclarative # qmlls, qmlformat
+            (writeShellApplication {
+              name = "deploy";
+              runtimeInputs = [ jq ];
+              text = builtins.readFile ../../scripts/deploy.sh;
+            })
           ];
       };
     };
