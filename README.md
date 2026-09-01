@@ -8,7 +8,7 @@ as a monorepo entry (`repo` + `path`).
 
 ## Plugins
 
-None yet.
+- [helloWorld](./helloWorld): smoke test, a greeting in the bar
 
 ## Development
 

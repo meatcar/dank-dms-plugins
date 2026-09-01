@@ -1,0 +1,15 @@
+{
+  "id": "helloWorld",
+  "name": "Hello World",
+  "description": "Smoke test: a greeting in the bar",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": "meatcar",
+  "icon": "waving_hand",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./HelloWorldWidget.qml",
+  "settings": "./HelloWorldSettings.qml",
+  "requires_dms": ">=1.5.0",
+  "permissions": ["settings_read", "settings_write"]
+}
