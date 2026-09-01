@@ -1,0 +1,92 @@
+# usage: sandbox [pluginDir...]
+# Run a throwaway DMS inside nested niri inside bubblewrap.
+# Fake $HOME and $XDG_RUNTIME_DIR live under $scratch; the host sees only
+# what lands there. Default: every top-level dir with a plugin.json.
+# SANDBOX=<name> selects the scratch dir (default: "default").
+set -euo pipefail
+
+root=${FLAKE_ROOT:-$PWD}
+name=${SANDBOX:-default}
+scratch=$XDG_RUNTIME_DIR/dms-sandbox/$name
+live=${XDG_CONFIG_HOME:-$HOME/.config}/DankMaterialShell
+home=$scratch/home
+cfg=$home/.config/DankMaterialShell
+
+if (($# == 0)); then
+  mapfile -t dirs < <(find "$root" -mindepth 2 -maxdepth 2 -name plugin.json -printf '%h\n' | sort)
+else
+  dirs=()
+  for arg; do dirs+=("$(realpath "$arg")"); done
+fi
+
+case $scratch in */dms-sandbox/*) rm -rf "$scratch" ;; esac
+mkdir -p "$cfg/plugins" "$home/.config/niri" "$scratch/run"
+
+for f in settings.json plugin_settings.json .firstlaunch; do
+  [[ -f $live/$f ]] && cp "$live/$f" "$cfg/$f"
+done
+cp "$live"/.changelog-* "$cfg/" 2>/dev/null || true
+[[ -f $cfg/settings.json ]] || echo '{}' >"$cfg/settings.json"
+[[ -f $cfg/plugin_settings.json ]] || echo '{}' >"$cfg/plugin_settings.json"
+
+for dir in "${dirs[@]}"; do
+  id=$(jq -r .id "$dir/plugin.json")
+  ln -sfn "$dir" "$cfg/plugins/$id"
+  jq --arg id "$id" '.[$id] = ((.[$id] // {}) + {enabled: true})' \
+    "$cfg/plugin_settings.json" >"$cfg/plugin_settings.json.new"
+  mv "$cfg/plugin_settings.json.new" "$cfg/plugin_settings.json"
+  if jq -e '.capabilities | index("dankbar-widget")' "$dir/plugin.json" >/dev/null; then
+    jq --arg id "$id" '
+      if (.barConfigs // []) == [] then . else
+      .barConfigs[0] |= (
+        if ([.leftWidgets, .centerWidgets, .rightWidgets] | flatten | any(.id == $id))
+        then . else .centerWidgets += [{id: $id, enabled: true}] end)
+      end' "$cfg/settings.json" >"$cfg/settings.json.new"
+    mv "$cfg/settings.json.new" "$cfg/settings.json"
+  fi
+  echo "sandboxed: $id"
+done
+
+cat >"$home/.config/niri/config.kdl" <<KDL
+prefer-no-csd
+hotkey-overlay { skip-at-startup; }
+spawn-at-startup "dms" "run" "--log-file" "$HOME/dms.log"
+binds {
+    Mod+Shift+E { quit skip-confirmation=true; }
+    Mod+Shift+Slash { show-hotkey-overlay; }
+}
+KDL
+
+env_args=()
+for var in HOME USER PATH TERM LANG LOCALE_ARCHIVE XDG_DATA_DIRS XDG_CONFIG_DIRS \
+  XDG_RUNTIME_DIR WAYLAND_DISPLAY QML2_IMPORT_PATH QT_PLUGIN_PATH; do
+  [[ -v $var ]] && env_args+=(--setenv "$var" "${!var}")
+done
+
+echo "scratch: $scratch"
+echo "dms log: $home/dms.log"
+exec bwrap \
+  --die-with-parent \
+  --unshare-user --unshare-ipc --unshare-uts --unshare-cgroup \
+  --clearenv "${env_args[@]}" \
+  --setenv XDG_SESSION_TYPE wayland --setenv XDG_CURRENT_DESKTOP niri \
+  --setenv QT_QPA_PLATFORM wayland \
+  --ro-bind /nix /nix \
+  --ro-bind /etc /etc \
+  --ro-bind-try /bin /bin \
+  --ro-bind-try /usr /usr \
+  --ro-bind /run/current-system /run/current-system \
+  --ro-bind-try /run/opengl-driver /run/opengl-driver \
+  --ro-bind-try /run/dbus/system_bus_socket /run/dbus/system_bus_socket \
+  --ro-bind-try /run/systemd/resolve /run/systemd/resolve \
+  --proc /proc --dev /dev --dev-bind /dev/dri /dev/dri --ro-bind /sys /sys \
+  --tmpfs /tmp \
+  --symlink ../run /var/run \
+  --bind "$home" "$HOME" \
+  --ro-bind-try "$(readlink -f "$HOME/.nix-profile")" "$HOME/.nix-profile" \
+  --ro-bind "$root" "$root" \
+  --tmpfs "$XDG_RUNTIME_DIR" \
+  --bind "$scratch/run" "$scratch/run" \
+  --bind "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" "$scratch/run/$WAYLAND_DISPLAY" \
+  --setenv XDG_RUNTIME_DIR "$scratch/run" \
+  -- niri -c "$HOME/.config/niri/config.kdl"

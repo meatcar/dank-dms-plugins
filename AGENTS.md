@@ -16,8 +16,10 @@ nix/flake-modules/ # flake parts: devshell.nix, treefmt.nix
 - `direnv exec .`: run commands
 - `nix fmt`: format (run after every source edit)
 - `nix flake check`: validate flake outputs (CI)
-- `deploy [pluginDir...]`: symlink into the running shell, enable, reload (`scripts/deploy.sh`)
-- `dms ipc call plugins reload <pluginId>`: hot-reload after edits
+- `sandbox [pluginDir...]`: isolated DMS (bwrap + nested niri), safe for untested code
+- `sandbox-ipc <args>`: `dms ipc` against the sandboxed shell, e.g. `call plugins reload <id>`
+- `deploy [--live] [pluginDir...]`: symlink into the live shell (or restore the registry install)
+- `dms ipc call plugins reload <pluginId>`: hot-reload in the live shell after edits
 
 ## Plugins
 

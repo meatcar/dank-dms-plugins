@@ -27,6 +27,18 @@
               runtimeInputs = [ jq ];
               text = builtins.readFile ../../scripts/deploy.sh;
             })
+            (writeShellApplication {
+              name = "sandbox";
+              runtimeInputs = [
+                bubblewrap
+                jq
+              ];
+              text = builtins.readFile ../../scripts/sandbox.sh;
+            })
+            (writeShellApplication {
+              name = "sandbox-ipc";
+              text = builtins.readFile ../../scripts/sandbox-ipc.sh;
+            })
           ];
       };
     };

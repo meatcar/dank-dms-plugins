@@ -13,8 +13,16 @@ as a monorepo entry (`repo` + `path`).
 ## Development
 
 ```sh
-deploy [pluginDir...]                    # symlink into the running shell, enable, reload
-dms ipc call plugins reload <pluginId>   # after each edit
+sandbox [pluginDir...]                   # throwaway DMS in nested niri, inside bubblewrap
+sandbox-ipc call plugins reload <id>     # talk to the sandboxed shell from the host
+deploy [pluginDir...]                    # put it in the live bar: symlink, enable, reload
+deploy --live [pluginDir...]             # back to the registry install (or unlink)
+dms ipc call plugins reload <id>         # live shell, after each edit
 ```
+
+The sandbox gets a fake `$HOME` and runtime dir under `$XDG_RUNTIME_DIR/dms-sandbox/<name>/`
+(`SANDBOX=<name>`, default `default`), seeded from the live `settings.json` with the
+plugins enabled and bar widgets placed. The repo is mounted read-only; only the host
+Wayland socket and the system DBus are shared. Nothing it does reaches your real config.
 
 `nix fmt` formats nix, json, markdown, and qml. `nix flake check` is what CI runs.
