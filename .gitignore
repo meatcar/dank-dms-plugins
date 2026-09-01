@@ -1,0 +1,8 @@
+# nix
+.direnv
+results/
+
+# ai
+.agents/
+.codex/
+.claude/
