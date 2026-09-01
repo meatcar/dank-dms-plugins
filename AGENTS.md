@@ -6,6 +6,8 @@ nix/flake-modules/ # flake parts: devshell.nix, treefmt.nix
 <pluginDir>/       # one plugin: plugin.json + *.qml (+ *.js, translations/)
 ```
 
+Read `CONTRIBUTING.md` before touching `scripts/`.
+
 ## Principles
 
 - Conventional Commits, scope = plugin directory. Atomic, logically distinct commits.

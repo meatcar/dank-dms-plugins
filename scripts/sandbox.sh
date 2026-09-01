@@ -22,6 +22,7 @@ fi
 case $scratch in */dms-sandbox/*) rm -rf "$scratch" ;; esac
 mkdir -p "$cfg/plugins" "$home/.config/niri" "$scratch/run"
 
+# NOTE: markers present = no first-launch wizard, no changelog popup
 for f in settings.json plugin_settings.json .firstlaunch; do
   [[ -f $live/$f ]] && cp "$live/$f" "$cfg/$f"
 done
@@ -65,28 +66,35 @@ done
 
 echo "scratch: $scratch"
 echo "dms log: $home/dms.log"
-exec bwrap \
-  --die-with-parent \
-  --unshare-user --unshare-ipc --unshare-uts --unshare-cgroup \
-  --clearenv "${env_args[@]}" \
-  --setenv XDG_SESSION_TYPE wayland --setenv XDG_CURRENT_DESKTOP niri \
-  --setenv QT_QPA_PLATFORM wayland \
-  --ro-bind /nix /nix \
-  --ro-bind /etc /etc \
-  --ro-bind-try /bin /bin \
-  --ro-bind-try /usr /usr \
-  --ro-bind /run/current-system /run/current-system \
-  --ro-bind-try /run/opengl-driver /run/opengl-driver \
-  --ro-bind-try /run/dbus/system_bus_socket /run/dbus/system_bus_socket \
-  --ro-bind-try /run/systemd/resolve /run/systemd/resolve \
-  --proc /proc --dev /dev --dev-bind /dev/dri /dev/dri --ro-bind /sys /sys \
-  --tmpfs /tmp \
-  --symlink ../run /var/run \
-  --bind "$home" "$HOME" \
-  --ro-bind-try "$(readlink -f "$HOME/.nix-profile")" "$HOME/.nix-profile" \
-  --ro-bind "$root" "$root" \
-  --tmpfs "$XDG_RUNTIME_DIR" \
-  --bind "$scratch/run" "$scratch/run" \
-  --bind "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" "$scratch/run/$WAYLAND_DISPLAY" \
-  --setenv XDG_RUNTIME_DIR "$scratch/run" \
-  -- niri -c "$HOME/.config/niri/config.kdl"
+bwrap_args=(
+  --die-with-parent
+  # NOTE: pid ns stays shared; dms ipc addresses the shell by pid from danklinux-*.pid
+  --unshare-user --unshare-ipc --unshare-uts --unshare-cgroup
+  --clearenv "${env_args[@]}"
+  --setenv XDG_SESSION_TYPE wayland --setenv XDG_CURRENT_DESKTOP niri
+  --setenv QT_QPA_PLATFORM wayland
+  --ro-bind /nix /nix
+  --ro-bind /etc /etc
+  --ro-bind-try /bin /bin
+  --ro-bind-try /usr /usr
+  --ro-bind /run/current-system /run/current-system
+  --ro-bind-try /run/opengl-driver /run/opengl-driver
+  # NOTE: system bus only; no session bus, so gsettings/dconf can't reach the host
+  --ro-bind-try /run/dbus/system_bus_socket /run/dbus/system_bus_socket
+  # NOTE: /etc/resolv.conf symlinks here
+  --ro-bind-try /run/systemd/resolve /run/systemd/resolve
+  --proc /proc --dev /dev --dev-bind /dev/dri /dev/dri --ro-bind /sys /sys
+  --tmpfs /tmp
+  # NOTE: libdbus default system bus path is /var/run/dbus
+  --symlink ../run /var/run
+  --bind "$home" "$HOME"
+  --ro-bind-try "$(readlink -f "$HOME/.nix-profile")" "$HOME/.nix-profile"
+  --ro-bind "$root" "$root"
+  # NOTE: runtime dir must have the same path inside and out; quickshell's
+  # instance registry and danklinux-*.session store absolute paths
+  --tmpfs "$XDG_RUNTIME_DIR"
+  --bind "$scratch/run" "$scratch/run"
+  --bind "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" "$scratch/run/$WAYLAND_DISPLAY"
+  --setenv XDG_RUNTIME_DIR "$scratch/run"
+)
+exec bwrap "${bwrap_args[@]}" -- niri -c "$HOME/.config/niri/config.kdl"

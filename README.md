@@ -20,9 +20,6 @@ deploy --live [pluginDir...]             # back to the registry install (or unli
 dms ipc call plugins reload <id>         # live shell, after each edit
 ```
 
-The sandbox gets a fake `$HOME` and runtime dir under `$XDG_RUNTIME_DIR/dms-sandbox/<name>/`
-(`SANDBOX=<name>`, default `default`), seeded from the live `settings.json` with the
-plugins enabled and bar widgets placed. The repo is mounted read-only; only the host
-Wayland socket and the system DBus are shared. Nothing it does reaches your real config.
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for how the sandbox works and what it protects.
 
 `nix fmt` formats nix, json, markdown, and qml. `nix flake check` is what CI runs.
