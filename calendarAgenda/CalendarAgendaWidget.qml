@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.Common
 import qs.Modules.Plugins
 import qs.Services
@@ -24,6 +25,7 @@ PluginComponent {
 
     property var shownEvents: []
     property var agendaDays: []
+    property var colorById: ({})
 
     onPluginDataChanged: recompute()
     onVariantDataChanged: recompute()
@@ -110,7 +112,8 @@ PluginComponent {
                     return Object.assign({}, ev, {
                         link: info.url,
                         meeting: info.meeting,
-                        time: Agenda.timeLabel(ev, SettingsData.use24HourClock)
+                        time: Agenda.timeLabel(ev, SettingsData.use24HourClock),
+                        calColor: colorById[ev.id] || ""
                     });
                 })
             });
@@ -121,6 +124,33 @@ PluginComponent {
     function refreshCalendar() {
         const now = new Date();
         CalendarService.loadEvents(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7), new Date(now.getFullYear(), now.getMonth(), now.getDate() + 35));
+        colorProcess.running = true;
+    }
+
+    Process {
+        id: colorProcess
+
+        command: ["khal", "list", "--json", "title", "--json", "start-date", "--json", "start-time", "--json", "calendar-color", "today", "2d"]
+        running: false
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                // NOTE: key mirrors CalendarKhalBackend's eventId so colors join onto CalendarService events
+                const map = {};
+                for (const line of text.split("\n")) {
+                    if (!line.trim().startsWith("["))
+                        continue;
+                    try {
+                        for (const ev of JSON.parse(line)) {
+                            const key = ev.title + "_" + ev["start-date"] + "_" + (ev["start-time"] || "allday");
+                            map[key] = Agenda.normalizeColor(ev["calendar-color"]);
+                        }
+                    } catch (e) {}
+                }
+                root.colorById = map;
+                root.recompute();
+            }
+        }
     }
 
     SystemClock {
@@ -219,11 +249,21 @@ PluginComponent {
                                     color: Theme.surfaceVariantText
                                 }
 
+                                Rectangle {
+                                    id: rowDot
+
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 8
+                                    height: 8
+                                    radius: 4
+                                    color: agendaRow.modelData.calColor !== "" ? agendaRow.modelData.calColor : Theme.withAlpha(Theme.surfaceVariantText, 0.4)
+                                }
+
                                 StyledText {
                                     id: rowTitle
 
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: agendaRow.width - rowTime.width - (rowLink.visible ? rowLink.width + Theme.spacingS : 0) - Theme.spacingS * 3
+                                    width: agendaRow.width - rowTime.width - rowDot.width - (rowLink.visible ? rowLink.width + Theme.spacingS : 0) - Theme.spacingS * 4
                                     text: agendaRow.modelData.title
                                     wrapMode: Text.NoWrap
                                     maximumLineCount: 1

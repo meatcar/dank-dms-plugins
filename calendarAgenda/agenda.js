@@ -18,6 +18,11 @@ function findLink(ev, keywords) {
   return { url: urls.length > 0 ? clean(urls[0]) : "", meeting: false };
 }
 
+function normalizeColor(c) {
+  const m = String(c || "").match(/^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/);
+  return m ? "#" + m[1] : "";
+}
+
 function browserArgs(command, url) {
   const parts = String(command || "")
     .trim()
