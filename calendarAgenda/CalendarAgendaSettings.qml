@@ -3,6 +3,7 @@ import qs.Common
 import qs.Modules.Plugins
 import qs.Services
 import qs.Widgets
+import "agenda.js" as Agenda
 
 PluginSettings {
     id: root
@@ -81,6 +82,22 @@ PluginSettings {
         label: "Show \"ago\""
         description: "Mark events that already started with \"ago\""
         defaultValue: true
+    }
+
+    StringSetting {
+        settingKey: "meetingKeywords"
+        label: "Meeting link keywords"
+        description: "Comma-separated; the first URL in an event matching one of these is its meeting link"
+        defaultValue: Agenda.DEFAULT_KEYWORDS
+        placeholder: Agenda.DEFAULT_KEYWORDS
+    }
+
+    StringSetting {
+        settingKey: "browserCommand"
+        label: "Open links with"
+        description: "Command that receives the meeting URL"
+        defaultValue: "xdg-open"
+        placeholder: "xdg-open"
     }
 
     StyledText {

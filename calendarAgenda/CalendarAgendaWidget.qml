@@ -4,6 +4,7 @@ import qs.Common
 import qs.Modules.Plugins
 import qs.Services
 import qs.Widgets
+import "agenda.js" as Agenda
 
 PluginComponent {
     id: root
@@ -16,10 +17,13 @@ PluginComponent {
     readonly property int maxTitlePx: cfg("maxTitlePx", 180)
     readonly property bool showAgo: cfg("showAgo", true)
     readonly property bool countdownOnly: cfg("countdownOnly", false)
+    readonly property string meetingKeywords: cfg("meetingKeywords", Agenda.DEFAULT_KEYWORDS)
+    readonly property string browserCommand: cfg("browserCommand", "xdg-open")
 
     readonly property int countdownPx: Math.round(Theme.barTextSize(barThickness, barConfig?.fontScale, barConfig?.maximizeWidgetText) * 0.85)
 
     property var shownEvents: []
+    property var agendaDays: []
 
     onPluginDataChanged: recompute()
     onVariantDataChanged: recompute()
@@ -36,19 +40,11 @@ PluginComponent {
 
     function openLink(url) {
         if (url)
-            Qt.openUrlExternally(url);
+            Quickshell.execDetached(Agenda.browserArgs(browserCommand, url));
     }
 
     function meetingLink(ev) {
-        const hay = [ev.url, ev.location, ev.description].join(" ");
-        const urls = hay.match(/https?:\/\/[^\s"'<>\\]+/g) || [];
-        const meeting = /meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com|webex\.com|meet\.jit\.si|whereby\.com/;
-        const clean = u => u.replace(/[),.;!?]+$/, "");
-        for (const u of urls) {
-            if (meeting.test(u))
-                return clean(u);
-        }
-        return urls.length > 0 ? clean(urls[0]) : "";
+        return Agenda.findLink(ev, Agenda.parseKeywords(meetingKeywords));
     }
 
     function countdownLabel(ev, now) {
@@ -103,6 +99,20 @@ PluginComponent {
                 link: meetingLink(ev)
             }));
         setVisibilityOverride(list.length > 0);
+
+        const days = [];
+        for (let off = 0; off < 2; off++) {
+            const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off);
+            const evs = Agenda.agendaForDay(CalendarService.getEventsForDate(day), now);
+            days.push({
+                label: off === 0 ? "Today" : "Tomorrow",
+                events: evs.map(ev => Object.assign({}, ev, {
+                        link: meetingLink(ev),
+                        time: Agenda.timeLabel(ev, SettingsData.use24HourClock)
+                    }))
+            });
+        }
+        agendaDays = days;
     }
 
     function refreshCalendar() {
@@ -140,6 +150,110 @@ PluginComponent {
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refreshCalendar()
+    }
+
+    popoutWidth: 360
+    popoutContent: Component {
+        PopoutComponent {
+            headerText: "Agenda"
+            showCloseButton: true
+
+            Repeater {
+                model: root.agendaDays
+
+                Column {
+                    id: dayCol
+
+                    readonly property var day: modelData
+
+                    required property var modelData
+
+                    width: parent.width
+                    spacing: Theme.spacingXS
+                    bottomPadding: Theme.spacingS
+
+                    StyledText {
+                        text: dayCol.day.label
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.weight: Font.Medium
+                        color: Theme.surfaceVariantText
+                    }
+
+                    StyledText {
+                        visible: dayCol.day.events.length === 0
+                        text: "No events"
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceVariantText
+                        opacity: 0.7
+                    }
+
+                    Repeater {
+                        model: dayCol.day.events
+
+                        Rectangle {
+                            id: agendaRow
+
+                            required property var modelData
+                            readonly property bool clickable: modelData.link !== ""
+
+                            width: parent.width
+                            height: rowTitle.implicitHeight + Theme.spacingS * 2
+                            radius: Theme.cornerRadius
+                            color: agendaArea.containsMouse ? Theme.withAlpha(Theme.primary, 0.12) : "transparent"
+
+                            Row {
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: Theme.spacingS
+                                spacing: Theme.spacingS
+
+                                StyledText {
+                                    id: rowTime
+
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 96
+                                    text: agendaRow.modelData.time
+                                    font.pixelSize: Theme.fontSizeSmall
+                                    color: Theme.surfaceVariantText
+                                }
+
+                                StyledText {
+                                    id: rowTitle
+
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: agendaRow.width - rowTime.width - (rowLink.visible ? rowLink.width + Theme.spacingS : 0) - Theme.spacingS * 3
+                                    text: agendaRow.modelData.title
+                                    wrapMode: Text.NoWrap
+                                    maximumLineCount: 1
+                                    elide: Text.ElideRight
+                                    font.pixelSize: Theme.fontSizeMedium
+                                    color: Theme.surfaceText
+                                }
+
+                                DankIcon {
+                                    id: rowLink
+
+                                    visible: agendaRow.clickable
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: "videocam"
+                                    size: Theme.fontSizeMedium + 2
+                                    color: Theme.primary
+                                }
+                            }
+
+                            MouseArea {
+                                id: agendaArea
+
+                                anchors.fill: parent
+                                enabled: agendaRow.clickable
+                                hoverEnabled: agendaRow.clickable
+                                cursorShape: agendaRow.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: root.openLink(agendaRow.modelData.link)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     horizontalBarPill: Component {
@@ -209,8 +323,8 @@ PluginComponent {
 
                         anchors.fill: parent
                         hoverEnabled: hChip.clickable
-                        cursorShape: hChip.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: root.openLink(hChip.modelData.link)
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: hChip.clickable ? root.openLink(hChip.modelData.link) : root.triggerPopout()
                     }
                 }
             }
@@ -304,8 +418,8 @@ PluginComponent {
 
                         anchors.fill: parent
                         hoverEnabled: vChip.clickable
-                        cursorShape: vChip.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: root.openLink(vChip.modelData.link)
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: vChip.clickable ? root.openLink(vChip.modelData.link) : root.triggerPopout()
                     }
                 }
             }

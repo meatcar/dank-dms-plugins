@@ -1,0 +1,112 @@
+import QtQuick
+import Quickshell
+import qs.Common
+import qs.Services
+import "agenda.js" as Agenda
+
+QtObject {
+    id: root
+
+    property var pluginService: null
+    property string pluginId: "calendarAgenda"
+    property double lastLoadMs: 0
+
+    property Connections calendarConn: Connections {
+        target: CalendarService
+
+        function onEventsByDateChanged() {
+            if (root.pluginService)
+                root.pluginService.requestLauncherUpdate(root.pluginId);
+        }
+    }
+
+    function cfgStr(key, dflt) {
+        return pluginService ? pluginService.loadPluginData(pluginId, key, dflt) : dflt;
+    }
+
+    function ensureFresh() {
+        const nowMs = Date.now();
+        if (nowMs - lastLoadMs < 5 * 60000)
+            return;
+        lastLoadMs = nowMs;
+        const now = new Date();
+        CalendarService.loadEvents(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1), new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3));
+    }
+
+    function eventItem(ev, dayLabel, keywords, use24h) {
+        const link = Agenda.findLink(ev, keywords);
+        return {
+            name: ev.title,
+            icon: ev.allDay || ev.isMultiDay ? "material:today" : "material:event",
+            comment: dayLabel + " · " + Agenda.timeLabel(ev, use24h) + (link ? "" : " · no link"),
+            action: link ? "open:" + link : "none",
+            categories: ["Agenda"]
+        };
+    }
+
+    function commandItem(name, ev, keywords, use24h) {
+        const link = Agenda.findLink(ev, keywords);
+        return {
+            name: name,
+            icon: "material:videocam",
+            comment: ev.title + " · " + Agenda.timeLabel(ev, use24h) + (link ? "" : " · no link"),
+            action: link ? "open:" + link : "none",
+            categories: ["Agenda"]
+        };
+    }
+
+    function getItems(query) {
+        ensureFresh();
+        const q = String(query || "").trim().toLowerCase();
+        const now = new Date();
+        const keywords = Agenda.parseKeywords(cfgStr("meetingKeywords", Agenda.DEFAULT_KEYWORDS));
+        const use24h = SettingsData.use24HourClock;
+
+        const days = [];
+        for (let off = 0; off < 2; off++) {
+            const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off);
+            days.push({
+                label: off === 0 ? "Today" : "Tomorrow",
+                events: Agenda.agendaForDay(CalendarService.getEventsForDate(day), now)
+            });
+        }
+
+        const timed = [];
+        for (const d of days) {
+            for (const ev of d.events) {
+                if (!ev.allDay && !ev.isMultiDay)
+                    timed.push(ev);
+            }
+        }
+        const ongoing = timed.filter(ev => ev.start.getTime() <= now.getTime());
+        const upcoming = timed.filter(ev => ev.start.getTime() > now.getTime());
+
+        const items = [];
+        const current = ongoing.length > 0 ? ongoing[0] : upcoming[0];
+        if (current)
+            items.push(commandItem("Join current meeting", current, keywords, use24h));
+        if (upcoming.length > 0)
+            items.push(commandItem("Join next meeting", upcoming[0], keywords, use24h));
+        for (const d of days) {
+            for (const ev of d.events)
+                items.push(eventItem(ev, d.label, keywords, use24h));
+        }
+
+        if (!q)
+            return items;
+        return items.filter(it => (it.name + " " + it.comment).toLowerCase().includes(q));
+    }
+
+    function executeItem(item) {
+        if (!item?.action)
+            return;
+        const sep = item.action.indexOf(":");
+        const type = sep === -1 ? item.action : item.action.slice(0, sep);
+        const data = sep === -1 ? "" : item.action.slice(sep + 1);
+        if (type === "open" && data) {
+            Quickshell.execDetached(Agenda.browserArgs(cfgStr("browserCommand", "xdg-open"), data));
+        } else if (typeof ToastService !== "undefined") {
+            ToastService.showInfo("Calendar Agenda", "No meeting link found");
+        }
+    }
+}
