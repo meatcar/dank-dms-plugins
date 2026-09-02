@@ -1,12 +1,39 @@
 import QtQuick
 import qs.Common
 import qs.Modules.Plugins
+import qs.Services
 import qs.Widgets
 
 PluginSettings {
     id: root
 
     pluginId: "khalUpNext"
+
+    property string editingVariantId: ""
+
+    function loadVariantForEditing(v) {
+        editingVariantId = v.id || "";
+        nameField.text = v.name || "";
+        lookaheadSlider.value = v.lookaheadHours || 12;
+        clusterSlider.value = v.clusterMinutes || 15;
+        titleSlider.value = v.maxTitlePx || 180;
+    }
+
+    function clearForm() {
+        editingVariantId = "";
+        nameField.text = "";
+        lookaheadSlider.value = 12;
+        clusterSlider.value = 15;
+        titleSlider.value = 180;
+    }
+
+    StyledText {
+        width: parent.width
+        text: "Defaults"
+        font.pixelSize: Theme.fontSizeLarge
+        font.weight: Font.Bold
+        color: Theme.surfaceText
+    }
 
     SliderSetting {
         settingKey: "lookaheadHours"
@@ -36,5 +63,294 @@ PluginSettings {
         minimum: 60
         maximum: 400
         unit: "px"
+    }
+
+    StyledText {
+        width: parent.width
+        text: "Per-bar variants"
+        font.pixelSize: Theme.fontSizeLarge
+        font.weight: Font.Bold
+        color: Theme.surfaceText
+    }
+
+    StyledText {
+        width: parent.width
+        text: "Variants override the defaults. After creating one, add \"Khal Up Next - <name>\" to a bar from Bar Settings → Add Widget to run differently configured instances per monitor."
+        font.pixelSize: Theme.fontSizeSmall
+        color: Theme.surfaceVariantText
+        wrapMode: Text.WordWrap
+    }
+
+    StyledRect {
+        width: parent.width
+        height: formColumn.implicitHeight + Theme.spacingL * 2
+        radius: Theme.cornerRadius
+        color: Theme.surfaceContainerHigh
+
+        Column {
+            id: formColumn
+
+            anchors.fill: parent
+            anchors.margins: Theme.spacingL
+            spacing: Theme.spacingM
+
+            Row {
+                width: parent.width
+                spacing: Theme.spacingM
+
+                StyledText {
+                    text: root.editingVariantId ? "Edit Variant" : "Create New Variant"
+                    font.pixelSize: Theme.fontSizeMedium
+                    font.weight: Font.Medium
+                    color: Theme.surfaceText
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                DankButton {
+                    text: "Cancel"
+                    iconName: "close"
+                    visible: root.editingVariantId !== ""
+                    onClicked: root.clearForm()
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: Theme.spacingXS
+
+                StyledText {
+                    text: "Variant Name *"
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.surfaceVariantText
+                }
+
+                DankTextField {
+                    id: nameField
+
+                    width: parent.width
+                    placeholderText: "e.g., Laptop"
+                    onFocusStateChanged: function (hasFocus) {
+                        if (hasFocus)
+                            root.ensureItemVisible(nameField);
+                    }
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: Theme.spacingXS
+
+                StyledText {
+                    text: "Lookahead (hours)"
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.surfaceVariantText
+                }
+
+                DankSlider {
+                    id: lookaheadSlider
+
+                    width: parent.width
+                    value: 12
+                    minimum: 1
+                    maximum: 24
+                    unit: "h"
+                    onSliderValueChanged: newValue => value = newValue
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: Theme.spacingXS
+
+                StyledText {
+                    text: "Group window (minutes)"
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.surfaceVariantText
+                }
+
+                DankSlider {
+                    id: clusterSlider
+
+                    width: parent.width
+                    value: 15
+                    minimum: 5
+                    maximum: 60
+                    unit: "m"
+                    onSliderValueChanged: newValue => value = newValue
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: Theme.spacingXS
+
+                StyledText {
+                    text: "Max label length (px)"
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.surfaceVariantText
+                }
+
+                DankSlider {
+                    id: titleSlider
+
+                    width: parent.width
+                    value: 180
+                    minimum: 60
+                    maximum: 400
+                    unit: "px"
+                    onSliderValueChanged: newValue => value = newValue
+                }
+            }
+
+            DankButton {
+                text: root.editingVariantId ? "Update Variant" : "Create Variant"
+                iconName: root.editingVariantId ? "check" : "add"
+                onClicked: {
+                    if (!nameField.text) {
+                        ToastService.showError("Please enter a variant name");
+                        return;
+                    }
+                    const cfg = {
+                        lookaheadHours: lookaheadSlider.value,
+                        clusterMinutes: clusterSlider.value,
+                        maxTitlePx: titleSlider.value
+                    };
+                    if (root.editingVariantId) {
+                        cfg.name = nameField.text;
+                        updateVariant(root.editingVariantId, cfg);
+                    } else {
+                        createVariant(nameField.text, cfg);
+                    }
+                    root.clearForm();
+                }
+            }
+        }
+    }
+
+    StyledRect {
+        width: parent.width
+        height: listColumn.implicitHeight + Theme.spacingL * 2
+        radius: Theme.cornerRadius
+        color: Theme.surfaceContainerHigh
+
+        Column {
+            id: listColumn
+
+            anchors.fill: parent
+            anchors.margins: Theme.spacingL
+            spacing: Theme.spacingM
+
+            StyledText {
+                text: "Existing Variants"
+                font.pixelSize: Theme.fontSizeMedium
+                font.weight: Font.Medium
+                color: Theme.surfaceText
+            }
+
+            StyledText {
+                visible: root.variantsModel.count === 0
+                text: "No variants created yet"
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+            }
+
+            Repeater {
+                model: root.variantsModel
+
+                StyledRect {
+                    id: variantRow
+
+                    required property var model
+
+                    width: parent.width
+                    height: variantInfo.height + Theme.spacingM * 2
+                    radius: Theme.cornerRadius
+                    color: Theme.surfaceContainer
+
+                    Row {
+                        width: parent.width - Theme.spacingM * 2
+                        anchors.centerIn: parent
+                        spacing: Theme.spacingM
+
+                        Column {
+                            id: variantInfo
+
+                            width: parent.width - editButton.width - deleteButton.width - Theme.spacingXS - Theme.spacingM
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+
+                            StyledText {
+                                text: variantRow.model.name || "Unnamed"
+                                font.pixelSize: Theme.fontSizeMedium
+                                font.weight: Font.Medium
+                                color: Theme.surfaceText
+                                width: parent.width
+                                elide: Text.ElideRight
+                            }
+
+                            StyledText {
+                                text: (variantRow.model.lookaheadHours || 12) + "h · " + (variantRow.model.clusterMinutes || 15) + "m · " + (variantRow.model.maxTitlePx || 180) + "px"
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: Theme.surfaceVariantText
+                                width: parent.width
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        Rectangle {
+                            id: editButton
+
+                            width: 32
+                            height: 32
+                            radius: 16
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: editArea.containsMouse ? Theme.primary : "transparent"
+
+                            DankIcon {
+                                anchors.centerIn: parent
+                                name: "edit"
+                                size: 16
+                                color: editArea.containsMouse ? Theme.onPrimary : Theme.surfaceVariantText
+                            }
+
+                            MouseArea {
+                                id: editArea
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.loadVariantForEditing(variantRow.model)
+                            }
+                        }
+
+                        Rectangle {
+                            id: deleteButton
+
+                            width: 32
+                            height: 32
+                            radius: 16
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: deleteArea.containsMouse ? Theme.error : "transparent"
+
+                            DankIcon {
+                                anchors.centerIn: parent
+                                name: "delete"
+                                size: 16
+                                color: deleteArea.containsMouse ? Theme.onError : Theme.surfaceVariantText
+                            }
+
+                            MouseArea {
+                                id: deleteArea
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: removeVariant(variantRow.model.id)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

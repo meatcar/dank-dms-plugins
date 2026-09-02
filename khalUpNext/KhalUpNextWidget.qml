@@ -8,21 +8,30 @@ import qs.Widgets
 PluginComponent {
     id: root
 
-    readonly property int lookaheadHours: pluginData.lookaheadHours || 12
-    readonly property int clusterMinutes: pluginData.clusterMinutes || 15
-    readonly property int maxTitlePx: pluginData.maxTitlePx || 180
+    property string variantId: ""
+    property var variantData: null
+
+    readonly property int lookaheadHours: cfg("lookaheadHours", 12)
+    readonly property int clusterMinutes: cfg("clusterMinutes", 15)
+    readonly property int maxTitlePx: cfg("maxTitlePx", 180)
 
     property var shownEvents: []
 
-    pillClickAction: () => openEvent(shownEvents[0])
-
     onPluginDataChanged: recompute()
+    onVariantDataChanged: recompute()
+    onLookaheadHoursChanged: recompute()
+    onClusterMinutesChanged: recompute()
     Component.onCompleted: recompute()
 
-    function openEvent(ev) {
-        if (!ev)
-            return;
-        const url = meetingLink(ev);
+    function cfg(key, dflt) {
+        const v = variantData ? variantData[key] : undefined;
+        if (v !== undefined)
+            return v;
+        const p = pluginData[key];
+        return p !== undefined ? p : dflt;
+    }
+
+    function openLink(url) {
         if (url)
             Qt.openUrlExternally(url);
     }
@@ -53,6 +62,18 @@ PluginComponent {
         return ev.start.getTime() <= now.getTime();
     }
 
+    function chipColor(ongoing, hovered) {
+        if (hovered)
+            return Theme.withAlpha(Theme.primary, 0.3);
+        if (ongoing)
+            return Theme.withAlpha(Theme.primary, 0.18);
+        return Theme.withAlpha(Theme.surfaceText, 0.1);
+    }
+
+    function chipBorder(ongoing) {
+        return Theme.withAlpha(ongoing ? Theme.primary : Theme.surfaceText, 0.35);
+    }
+
     function recompute() {
         const now = clock.date ?? new Date();
         const horizon = new Date(now.getTime() + lookaheadHours * 3600000);
@@ -76,7 +97,9 @@ PluginComponent {
                     list.push(ev);
             }
         }
-        shownEvents = list;
+        shownEvents = list.map(ev => Object.assign({}, ev, {
+                link: meetingLink(ev)
+            }));
         setVisibilityOverride(list.length > 0);
     }
 
@@ -100,6 +123,15 @@ PluginComponent {
         }
     }
 
+    Connections {
+        target: root.pluginService
+
+        function onPluginDataChanged(changedPluginId) {
+            if (changedPluginId === root.pluginId && root.variantId)
+                root.variantData = root.pluginService.getPluginVariantData(root.pluginId, root.variantId);
+        }
+    }
+
     Timer {
         interval: 10 * 60000
         running: true
@@ -110,7 +142,7 @@ PluginComponent {
 
     horizontalBarPill: Component {
         Row {
-            spacing: Theme.spacingS
+            spacing: Theme.spacingXS
 
             DankIcon {
                 name: "event_upcoming"
@@ -122,19 +154,26 @@ PluginComponent {
             Repeater {
                 model: root.shownEvents
 
-                Item {
-                    id: hEntry
+                Rectangle {
+                    id: hChip
 
                     required property var modelData
-                    readonly property color entryColor: root.isOngoing(modelData, clock.date) ? Theme.primary : Theme.surfaceText
+                    readonly property bool ongoing: root.isOngoing(modelData, clock.date)
+                    readonly property bool clickable: modelData.link !== ""
+                    readonly property color fg: ongoing ? Theme.primary : Theme.surfaceText
 
                     anchors.verticalCenter: parent.verticalCenter
-                    width: hRow.width
-                    height: hRow.height
+                    width: hRow.width + Theme.spacingS * 2
+                    height: Math.min(hRow.height + Theme.spacingXS * 2, root.widgetThickness - 2)
+                    radius: height / 2
+                    color: root.chipColor(ongoing, clickable && hArea.containsMouse)
+                    border.width: 1
+                    border.color: root.chipBorder(ongoing)
 
                     Row {
                         id: hRow
 
+                        anchors.centerIn: parent
                         spacing: 0
 
                         StyledText {
@@ -143,23 +182,26 @@ PluginComponent {
                             wrapMode: Text.NoWrap
                             maximumLineCount: 1
                             elide: Text.ElideRight
-                            text: hEntry.modelData.title
+                            text: hChip.modelData.title
                             font.pixelSize: Theme.fontSizeSmall
-                            color: hEntry.entryColor
+                            color: hChip.fg
                         }
 
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: " · " + root.relLabel(hEntry.modelData, clock.date)
+                            text: " · " + root.relLabel(hChip.modelData, clock.date)
                             font.pixelSize: Theme.fontSizeSmall
-                            color: hEntry.entryColor
+                            color: hChip.fg
                         }
                     }
 
                     MouseArea {
+                        id: hArea
+
                         anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.openEvent(hEntry.modelData)
+                        hoverEnabled: hChip.clickable
+                        cursorShape: hChip.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: root.openLink(hChip.modelData.link)
                     }
                 }
             }
@@ -173,33 +215,43 @@ PluginComponent {
             Repeater {
                 model: root.shownEvents
 
-                Item {
-                    id: entry
+                Rectangle {
+                    id: vChip
 
                     required property var modelData
+                    readonly property bool ongoing: root.isOngoing(modelData, clock.date)
+                    readonly property bool clickable: modelData.link !== ""
                     readonly property string labelText: root.relLabel(modelData, clock.date) + " · " + modelData.title
 
-                    width: entryLabel.font.pixelSize + Theme.spacingXS * 2
-                    height: Math.min(entryLabel.implicitWidth + Theme.spacingXS, root.maxTitlePx)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: vLabel.font.pixelSize + Theme.spacingS * 2
+                    height: Math.min(vLabel.implicitWidth, root.maxTitlePx) + Theme.spacingS * 2
+                    radius: width / 2
+                    color: root.chipColor(ongoing, clickable && vArea.containsMouse)
+                    border.width: 1
+                    border.color: root.chipBorder(ongoing)
 
                     StyledText {
-                        id: entryLabel
+                        id: vLabel
 
                         anchors.centerIn: parent
                         rotation: 90
-                        width: entry.height
-                        text: entry.labelText
+                        width: vChip.height - Theme.spacingS * 2
+                        text: vChip.labelText
                         wrapMode: Text.NoWrap
                         maximumLineCount: 1
                         elide: Text.ElideRight
                         font.pixelSize: Theme.fontSizeSmall
-                        color: root.isOngoing(entry.modelData, clock.date) ? Theme.primary : Theme.surfaceText
+                        color: vChip.ongoing ? Theme.primary : Theme.surfaceText
                     }
 
                     MouseArea {
+                        id: vArea
+
                         anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.openEvent(entry.modelData)
+                        hoverEnabled: vChip.clickable
+                        cursorShape: vChip.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: root.openLink(vChip.modelData.link)
                     }
                 }
             }

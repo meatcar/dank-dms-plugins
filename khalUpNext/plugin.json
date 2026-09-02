@@ -2,7 +2,7 @@
   "id": "khalUpNext",
   "name": "Khal Up Next",
   "description": "Upcoming khal event with a live countdown; click to join the meeting",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "author": "meatcar",
   "icon": "event_upcoming",
