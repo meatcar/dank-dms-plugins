@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.Common
 import qs.Modules.Plugins
 import qs.Services
@@ -19,6 +18,7 @@ PluginComponent {
     readonly property bool showAgo: cfg("showAgo", true)
     readonly property bool countdownOnly: cfg("countdownOnly", false)
     readonly property string meetingKeywords: cfg("meetingKeywords", Agenda.DEFAULT_KEYWORDS)
+    readonly property var keywordList: Agenda.parseKeywords(meetingKeywords)
     readonly property string browserCommand: cfg("browserCommand", "xdg-open")
 
     readonly property int countdownPx: Math.round(Theme.barTextSize(barThickness, barConfig?.fontScale, barConfig?.maximizeWidgetText) * 0.85)
@@ -26,12 +26,29 @@ PluginComponent {
     property var shownEvents: []
     property var agendaDays: []
     property var colorById: ({})
+    property bool _recomputeQueued: false
 
-    onPluginDataChanged: recompute()
-    onVariantDataChanged: recompute()
-    onLookaheadHoursChanged: recompute()
-    onClusterMinutesChanged: recompute()
-    Component.onCompleted: recompute()
+    onPluginDataChanged: scheduleRecompute()
+    onVariantDataChanged: scheduleRecompute()
+    onLookaheadHoursChanged: scheduleRecompute()
+    onClusterMinutesChanged: scheduleRecompute()
+    onPluginServiceChanged: syncColors()
+    Component.onCompleted: syncColors()
+
+    function scheduleRecompute() {
+        if (_recomputeQueued)
+            return;
+        _recomputeQueued = true;
+        Qt.callLater(() => {
+            _recomputeQueued = false;
+            recompute();
+        });
+    }
+
+    function syncColors() {
+        colorById = pluginService ? pluginService.getGlobalVar(pluginId, "colorById", {}) : {};
+        scheduleRecompute();
+    }
 
     function cfg(key, dflt) {
         if (variantData && variantData[key] !== undefined)
@@ -46,7 +63,7 @@ PluginComponent {
     }
 
     function linkInfo(ev) {
-        return Agenda.findLink(ev, Agenda.parseKeywords(meetingKeywords));
+        return Agenda.findLink(ev, keywordList);
     }
 
     function countdownLabel(ev, now) {
@@ -69,9 +86,8 @@ PluginComponent {
     }
 
     function chipColor(ongoing, hovered) {
-        if (ongoing)
-            return hovered ? Theme.withAlpha(Theme.primary, 0.85) : Theme.primary;
-        return hovered ? Theme.withAlpha(Theme.primary, 0.18) : Theme.withAlpha(Theme.surfaceText, 0.08);
+        const base = ongoing ? Qt.darker(Theme.primary, 1.25) : Theme.primary;
+        return hovered ? Theme.withAlpha(base, 0.85) : base;
     }
 
     function recompute() {
@@ -121,50 +137,18 @@ PluginComponent {
         agendaDays = days;
     }
 
-    function refreshCalendar() {
-        const now = new Date();
-        CalendarService.loadEvents(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7), new Date(now.getFullYear(), now.getMonth(), now.getDate() + 35));
-        colorProcess.running = true;
-    }
-
-    Process {
-        id: colorProcess
-
-        command: ["khal", "list", "--json", "title", "--json", "start-date", "--json", "start-time", "--json", "calendar-color", "today", "2d"]
-        running: false
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                // NOTE: key mirrors CalendarKhalBackend's eventId so colors join onto CalendarService events
-                const map = {};
-                for (const line of text.split("\n")) {
-                    if (!line.trim().startsWith("["))
-                        continue;
-                    try {
-                        for (const ev of JSON.parse(line)) {
-                            const key = ev.title + "_" + ev["start-date"] + "_" + (ev["start-time"] || "allday");
-                            map[key] = Agenda.normalizeColor(ev["calendar-color"]);
-                        }
-                    } catch (e) {}
-                }
-                root.colorById = map;
-                root.recompute();
-            }
-        }
-    }
-
     SystemClock {
         id: clock
 
         precision: SystemClock.Minutes
-        onDateChanged: root.recompute()
+        onDateChanged: root.scheduleRecompute()
     }
 
     Connections {
         target: CalendarService
 
         function onEventsByDateChanged() {
-            root.recompute();
+            root.scheduleRecompute();
         }
     }
 
@@ -175,14 +159,11 @@ PluginComponent {
             if (changedPluginId === root.pluginId && root.variantId)
                 root.variantData = root.pluginService.getPluginVariantData(root.pluginId, root.variantId);
         }
-    }
 
-    Timer {
-        interval: 10 * 60000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.refreshCalendar()
+        function onGlobalVarChanged(changedPluginId, varName) {
+            if (changedPluginId === root.pluginId && varName === "colorById")
+                root.syncColors();
+        }
     }
 
     popoutWidth: 360
@@ -319,7 +300,7 @@ PluginComponent {
                     required property var modelData
                     readonly property bool ongoing: root.isOngoing(modelData, clock.date)
                     readonly property bool clickable: modelData.link !== ""
-                    readonly property color fg: ongoing ? Theme.onPrimary : Theme.surfaceText
+                    readonly property color fg: Theme.onPrimary
 
                     anchors.verticalCenter: parent.verticalCenter
                     width: hRow.width + Theme.spacingS * 2
@@ -394,7 +375,7 @@ PluginComponent {
                     required property var modelData
                     readonly property bool ongoing: root.isOngoing(modelData, clock.date)
                     readonly property bool clickable: modelData.link !== ""
-                    readonly property color fg: ongoing ? Theme.onPrimary : Theme.surfaceText
+                    readonly property color fg: Theme.onPrimary
                     readonly property string cd: root.countdownLabel(modelData, clock.date)
 
                     anchors.horizontalCenter: parent.horizontalCenter

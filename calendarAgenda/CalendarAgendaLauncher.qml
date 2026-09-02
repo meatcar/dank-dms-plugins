@@ -25,12 +25,24 @@ QtObject {
     }
 
     function ensureFresh() {
+        const now = new Date();
+        // NOTE: the daemon polls; only load here if the shared range doesn't cover
+        // our two-day window, and never shrink it (loadEvents replaces the range).
+        if (CalendarService._rangeSet && CalendarService.lastStartDate <= now && CalendarService.lastEndDate >= new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2))
+            return;
         const nowMs = Date.now();
-        if (nowMs - lastLoadMs < 5 * 60000)
+        if (nowMs - lastLoadMs < 60000)
             return;
         lastLoadMs = nowMs;
-        const now = new Date();
-        CalendarService.loadEvents(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1), new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3));
+        let start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+        let end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3);
+        if (CalendarService._rangeSet) {
+            if (CalendarService.lastStartDate < start)
+                start = CalendarService.lastStartDate;
+            if (CalendarService.lastEndDate > end)
+                end = CalendarService.lastEndDate;
+        }
+        CalendarService.loadEvents(start, end);
     }
 
     function eventItem(ev, dayLabel, keywords, use24h) {

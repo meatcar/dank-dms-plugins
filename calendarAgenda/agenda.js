@@ -8,14 +8,20 @@ function parseKeywords(str) {
     .filter((s) => s.length > 0);
 }
 
+var URL_RE = /https?:\/\/[^\s"'<>\\]+/g;
+var TRAILING_PUNCT_RE = /[),.;!?]+$/;
+
+function cleanUrl(u) {
+  return u.replace(TRAILING_PUNCT_RE, "");
+}
+
 function findLink(ev, keywords) {
   const hay = [ev.url, ev.location, ev.description].join(" ");
-  const urls = hay.match(/https?:\/\/[^\s"'<>\\]+/g) || [];
-  const clean = (u) => u.replace(/[),.;!?]+$/, "");
+  const urls = hay.match(URL_RE) || [];
   for (const u of urls) {
-    if (keywords.some((k) => u.includes(k))) return { url: clean(u), meeting: true };
+    if (keywords.some((k) => u.includes(k))) return { url: cleanUrl(u), meeting: true };
   }
-  return { url: urls.length > 0 ? clean(urls[0]) : "", meeting: false };
+  return { url: urls.length > 0 ? cleanUrl(urls[0]) : "", meeting: false };
 }
 
 function normalizeColor(c) {
