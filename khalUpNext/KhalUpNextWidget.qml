@@ -178,18 +178,18 @@ PluginComponent {
 
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, root.maxTitlePx)
-                            wrapMode: Text.NoWrap
-                            maximumLineCount: 1
-                            elide: Text.ElideRight
-                            text: hChip.modelData.title
+                            text: root.relLabel(hChip.modelData, clock.date) + " · "
                             font.pixelSize: Theme.fontSizeSmall
                             color: hChip.fg
                         }
 
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: " · " + root.relLabel(hChip.modelData, clock.date)
+                            width: Math.min(implicitWidth, root.maxTitlePx)
+                            wrapMode: Text.NoWrap
+                            maximumLineCount: 1
+                            elide: Text.ElideRight
+                            text: hChip.modelData.title
                             font.pixelSize: Theme.fontSizeSmall
                             color: hChip.fg
                         }
@@ -211,6 +211,13 @@ PluginComponent {
     verticalBarPill: Component {
         Column {
             spacing: Theme.spacingXS
+
+            DankIcon {
+                name: "event_upcoming"
+                size: root.iconSize
+                color: Theme.primary
+                anchors.horizontalCenter: parent.horizontalCenter
+            }
 
             Repeater {
                 model: root.shownEvents
