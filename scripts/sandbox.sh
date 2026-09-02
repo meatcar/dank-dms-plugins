@@ -3,6 +3,7 @@
 # Fake $HOME and $XDG_RUNTIME_DIR live under $scratch; the host sees only
 # what lands there. Default: every top-level dir with a plugin.json.
 # SANDBOX=<name> selects the scratch dir (default: "default").
+# SANDBOX_SEED=<dir> is copied over the fake $HOME (e.g. khal config + calendars).
 set -euo pipefail
 
 root=${FLAKE_ROOT:-$PWD}
@@ -29,6 +30,7 @@ done
 cp "$live"/.changelog-* "$cfg/" 2>/dev/null || true
 [[ -f $cfg/settings.json ]] || echo '{}' >"$cfg/settings.json"
 [[ -f $cfg/plugin_settings.json ]] || echo '{}' >"$cfg/plugin_settings.json"
+[[ -n ${SANDBOX_SEED:-} ]] && cp -rT "$SANDBOX_SEED" "$home"
 
 for dir in "${dirs[@]}"; do
   id=$(jq -r .id "$dir/plugin.json")
