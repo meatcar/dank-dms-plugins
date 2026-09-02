@@ -187,6 +187,7 @@ PluginComponent {
                     bottomPadding: Theme.spacingS
 
                     StyledText {
+                        leftPadding: Theme.spacingS
                         text: dayCol.day.label
                         font.pixelSize: Theme.fontSizeSmall
                         font.weight: Font.Medium
@@ -195,6 +196,7 @@ PluginComponent {
 
                     StyledText {
                         visible: dayCol.day.events.length === 0
+                        leftPadding: Theme.spacingS
                         text: "No events"
                         font.pixelSize: Theme.fontSizeSmall
                         color: Theme.surfaceVariantText

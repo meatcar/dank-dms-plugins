@@ -2,7 +2,7 @@
   "id": "calendarAgenda",
   "name": "Calendar Agenda",
   "description": "Upcoming khal events with countdown chips, a two-day agenda popout, and launcher commands to join meetings",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "license": "MIT",
   "author": "meatcar",
   "icon": "calendar_month",
