@@ -11,17 +11,11 @@ PluginComponent {
     property string variantId: ""
     property var variantData: null
 
-    readonly property string screenName: parentScreen?.name ?? ""
-    readonly property var screenData: screenName ? (pluginData["screen_" + screenName] ?? null) : null
-
     readonly property int lookaheadHours: cfg("lookaheadHours", 12)
     readonly property int clusterMinutes: cfg("clusterMinutes", 15)
     readonly property int maxTitlePx: cfg("maxTitlePx", 180)
 
     property var shownEvents: []
-
-    popoutWidth: 340
-    popoutHeight: 330
 
     onPluginDataChanged: recompute()
     onVariantDataChanged: recompute()
@@ -32,33 +26,8 @@ PluginComponent {
     function cfg(key, dflt) {
         if (variantData && variantData[key] !== undefined)
             return variantData[key];
-        if (screenData && screenData[key] !== undefined)
-            return screenData[key];
         const p = pluginData[key];
         return p !== undefined ? p : dflt;
-    }
-
-    function saveInstanceSetting(key, value) {
-        if (!pluginService)
-            return;
-        if (variantId) {
-            const patch = {};
-            patch[key] = value;
-            pluginService.updatePluginVariant(pluginId, variantId, patch);
-            return;
-        }
-        if (screenName) {
-            const data = Object.assign({}, screenData ?? {});
-            data[key] = value;
-            pluginService.savePluginData(pluginId, "screen_" + screenName, data);
-            return;
-        }
-        pluginService.savePluginData(pluginId, key, value);
-    }
-
-    function clearScreenOverride() {
-        if (pluginService && screenName)
-            pluginService.savePluginData(pluginId, "screen_" + screenName, null);
     }
 
     function openLink(url) {
@@ -162,88 +131,6 @@ PluginComponent {
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refreshCalendar()
-    }
-
-    popoutContent: Component {
-        PopoutComponent {
-            headerText: "Khal Up Next"
-            detailsText: root.variantId ? "Variant · " + (root.variantData?.name ?? root.variantId) : (root.screenName ? "This screen · " + root.screenName : "Defaults")
-
-            Column {
-                width: parent.width
-                topPadding: Theme.spacingM
-                spacing: Theme.spacingM
-
-                Repeater {
-                    model: [
-                        {
-                            key: "lookaheadHours",
-                            label: "Lookahead",
-                            unit: "h",
-                            min: 1,
-                            max: 24,
-                            current: root.lookaheadHours
-                        },
-                        {
-                            key: "clusterMinutes",
-                            label: "Group window",
-                            unit: "m",
-                            min: 5,
-                            max: 60,
-                            current: root.clusterMinutes
-                        },
-                        {
-                            key: "maxTitlePx",
-                            label: "Max label length",
-                            unit: "px",
-                            min: 60,
-                            max: 400,
-                            current: root.maxTitlePx
-                        }
-                    ]
-
-                    Column {
-                        id: settingRow
-
-                        required property var modelData
-
-                        width: parent.width
-                        spacing: Theme.spacingXS
-
-                        StyledText {
-                            x: Theme.spacingS
-                            text: settingRow.modelData.label
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.surfaceVariantText
-                        }
-
-                        DankSlider {
-                            id: settingSlider
-
-                            x: Theme.spacingS
-                            width: parent.width - Theme.spacingS * 2
-                            value: settingRow.modelData.current
-                            minimum: settingRow.modelData.min
-                            maximum: settingRow.modelData.max
-                            unit: settingRow.modelData.unit
-                            onSliderValueChanged: newValue => {
-                                if (!isDragging)
-                                    root.saveInstanceSetting(settingRow.modelData.key, newValue);
-                            }
-                            onSliderDragFinished: finalValue => root.saveInstanceSetting(settingRow.modelData.key, finalValue)
-                        }
-                    }
-                }
-
-                DankButton {
-                    x: Theme.spacingS
-                    visible: !root.variantId && root.screenData !== null
-                    text: "Reset to defaults"
-                    iconName: "restart_alt"
-                    onClicked: root.clearScreenOverride()
-                }
-            }
-        }
     }
 
     horizontalBarPill: Component {
