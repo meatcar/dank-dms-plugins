@@ -44,12 +44,20 @@ function fmtTime(d, use24h) {
   const mm = (m < 10 ? "0" : "") + m;
   if (use24h) return d.getHours() + ":" + mm;
   const h12 = d.getHours() % 12 || 12;
-  return h12 + ":" + mm + (d.getHours() < 12 ? " AM" : " PM");
+  return h12 + ":" + mm + (d.getHours() < 12 ? "am" : "pm");
+}
+
+function durLabel(ev) {
+  const mins = Math.round((ev.end.getTime() - ev.start.getTime()) / 60000);
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h === 0) return m + "m";
+  return m === 0 ? h + "h" : h + "h" + m + "m";
 }
 
 function timeLabel(ev, use24h) {
   if (ev.allDay || ev.isMultiDay) return "All day";
-  return fmtTime(ev.start, use24h) + "–" + fmtTime(ev.end, use24h);
+  return fmtTime(ev.start, use24h) + " (" + durLabel(ev) + ")";
 }
 
 function agendaForDay(events, now) {
