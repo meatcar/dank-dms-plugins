@@ -264,7 +264,7 @@ PluginComponent {
             spacing: Theme.spacingXS
 
             DankIcon {
-                name: "event_upcoming"
+                name: root.shownEvents.length > 0 ? "event_upcoming" : "calendar_month"
                 size: root.iconSize
                 color: Theme.primary
                 anchors.verticalCenter: parent.verticalCenter
@@ -339,7 +339,7 @@ PluginComponent {
             spacing: Theme.spacingXS
 
             DankIcon {
-                name: "event_upcoming"
+                name: root.shownEvents.length > 0 ? "event_upcoming" : "calendar_month"
                 size: root.iconSize
                 color: Theme.primary
                 anchors.horizontalCenter: parent.horizontalCenter
