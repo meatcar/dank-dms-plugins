@@ -7,7 +7,7 @@ import qs.Widgets
 PluginSettings {
     id: root
 
-    pluginId: "khalUpNext"
+    pluginId: "calendarAgenda"
 
     property string editingVariantId: ""
 
@@ -17,6 +17,8 @@ PluginSettings {
         lookaheadSlider.value = v.lookaheadHours || 12;
         clusterSlider.value = v.clusterMinutes || 15;
         titleSlider.value = v.maxTitlePx || 180;
+        countdownOnlyToggle.checked = v.countdownOnly === true;
+        showAgoToggle.checked = v.showAgo !== false;
     }
 
     function clearForm() {
@@ -25,6 +27,8 @@ PluginSettings {
         lookaheadSlider.value = 12;
         clusterSlider.value = 15;
         titleSlider.value = 180;
+        countdownOnlyToggle.checked = false;
+        showAgoToggle.checked = true;
     }
 
     StyledText {
@@ -65,6 +69,20 @@ PluginSettings {
         unit: "px"
     }
 
+    ToggleSetting {
+        settingKey: "countdownOnly"
+        label: "Countdown only"
+        description: "Hide event titles; show just the countdown"
+        defaultValue: false
+    }
+
+    ToggleSetting {
+        settingKey: "showAgo"
+        label: "Show \"ago\""
+        description: "Mark events that already started with \"ago\""
+        defaultValue: true
+    }
+
     StyledText {
         width: parent.width
         text: "Per-bar variants"
@@ -75,7 +93,7 @@ PluginSettings {
 
     StyledText {
         width: parent.width
-        text: "Variants override the defaults. After creating one, add \"Khal Up Next - <name>\" to a bar from Bar Settings → Add Widget to run differently configured instances per monitor."
+        text: "Variants override the defaults. After creating one, add \"Calendar Agenda - <name>\" to a bar from Bar Settings → Add Widget to run differently configured instances per monitor."
         font.pixelSize: Theme.fontSizeSmall
         color: Theme.surfaceVariantText
         wrapMode: Text.WordWrap
@@ -202,6 +220,49 @@ PluginSettings {
                 }
             }
 
+            Row {
+                width: parent.width
+                spacing: Theme.spacingL
+
+                Column {
+                    spacing: Theme.spacingXS
+
+                    StyledText {
+                        text: "Countdown only"
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceVariantText
+                    }
+
+                    DankToggle {
+                        id: countdownOnlyToggle
+
+                        checked: false
+                        onToggled: function (isChecked) {
+                            checked = isChecked;
+                        }
+                    }
+                }
+
+                Column {
+                    spacing: Theme.spacingXS
+
+                    StyledText {
+                        text: "Show \"ago\""
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceVariantText
+                    }
+
+                    DankToggle {
+                        id: showAgoToggle
+
+                        checked: true
+                        onToggled: function (isChecked) {
+                            checked = isChecked;
+                        }
+                    }
+                }
+            }
+
             DankButton {
                 text: root.editingVariantId ? "Update Variant" : "Create Variant"
                 iconName: root.editingVariantId ? "check" : "add"
@@ -213,7 +274,9 @@ PluginSettings {
                     const cfg = {
                         lookaheadHours: lookaheadSlider.value,
                         clusterMinutes: clusterSlider.value,
-                        maxTitlePx: titleSlider.value
+                        maxTitlePx: titleSlider.value,
+                        countdownOnly: countdownOnlyToggle.checked,
+                        showAgo: showAgoToggle.checked
                     };
                     if (root.editingVariantId) {
                         cfg.name = nameField.text;
@@ -289,7 +352,14 @@ PluginSettings {
                             }
 
                             StyledText {
-                                text: (variantRow.model.lookaheadHours || 12) + "h · " + (variantRow.model.clusterMinutes || 15) + "m · " + (variantRow.model.maxTitlePx || 180) + "px"
+                                text: {
+                                    const parts = [(variantRow.model.lookaheadHours || 12) + "h", (variantRow.model.clusterMinutes || 15) + "m", (variantRow.model.maxTitlePx || 180) + "px"];
+                                    if (variantRow.model.countdownOnly === true)
+                                        parts.push("countdown only");
+                                    if (variantRow.model.showAgo === false)
+                                        parts.push("no ago");
+                                    return parts.join(" · ");
+                                }
                                 font.pixelSize: Theme.fontSizeSmall
                                 color: Theme.surfaceVariantText
                                 width: parent.width

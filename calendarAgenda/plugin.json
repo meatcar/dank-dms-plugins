@@ -1,15 +1,15 @@
 {
-  "id": "khalUpNext",
-  "name": "Khal Up Next",
+  "id": "calendarAgenda",
+  "name": "Calendar Agenda",
   "description": "Upcoming khal event with a live countdown; click to join the meeting",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "MIT",
   "author": "meatcar",
   "icon": "event_upcoming",
   "type": "widget",
   "capabilities": ["dankbar-widget"],
-  "component": "./KhalUpNextWidget.qml",
-  "settings": "./KhalUpNextSettings.qml",
+  "component": "./CalendarAgendaWidget.qml",
+  "settings": "./CalendarAgendaSettings.qml",
   "requires_dms": ">=1.5.0",
   "permissions": ["settings_read", "settings_write"]
 }

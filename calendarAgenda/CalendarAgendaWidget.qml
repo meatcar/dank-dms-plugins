@@ -14,6 +14,10 @@ PluginComponent {
     readonly property int lookaheadHours: cfg("lookaheadHours", 12)
     readonly property int clusterMinutes: cfg("clusterMinutes", 15)
     readonly property int maxTitlePx: cfg("maxTitlePx", 180)
+    readonly property bool showAgo: cfg("showAgo", true)
+    readonly property bool countdownOnly: cfg("countdownOnly", false)
+
+    readonly property int countdownPx: Math.round(Theme.barTextSize(barThickness, barConfig?.fontScale, barConfig?.maximizeWidgetText) * 0.85)
 
     property var shownEvents: []
 
@@ -47,14 +51,19 @@ PluginComponent {
         return urls.length > 0 ? clean(urls[0]) : "";
     }
 
-    function relLabel(ev, now) {
+    function countdownLabel(ev, now) {
         const mins = Math.round((ev.start.getTime() - now.getTime()) / 60000);
-        if (mins > 0)
-            return mins < 60 ? mins + "m" : Math.floor(mins / 60) + "h";
         if (mins === 0)
             return "now";
-        const ago = -mins;
-        return ago < 60 ? ago + "m ago" : Math.floor(ago / 60) + "h ago";
+        const a = Math.abs(mins);
+        return a < 60 ? a + "m" : Math.floor(a / 60) + "h";
+    }
+
+    function relLabel(ev, now) {
+        const cd = countdownLabel(ev, now);
+        if (cd !== "now" && showAgo && isOngoing(ev, now))
+            return cd + " ago";
+        return cd;
     }
 
     function isOngoing(ev, now) {
@@ -169,12 +178,21 @@ PluginComponent {
 
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: root.relLabel(hChip.modelData, clock.date) + " · "
+                            text: root.relLabel(hChip.modelData, clock.date)
                             font.pixelSize: Theme.fontSizeSmall
                             color: hChip.fg
                         }
 
                         StyledText {
+                            visible: !root.countdownOnly
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: " · "
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: hChip.fg
+                        }
+
+                        StyledText {
+                            visible: !root.countdownOnly
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(implicitWidth, root.maxTitlePx)
                             wrapMode: Text.NoWrap
@@ -219,26 +237,61 @@ PluginComponent {
                     required property var modelData
                     readonly property bool ongoing: root.isOngoing(modelData, clock.date)
                     readonly property bool clickable: modelData.link !== ""
-                    readonly property string labelText: root.relLabel(modelData, clock.date) + " · " + modelData.title
+                    readonly property color fg: ongoing ? Theme.onPrimary : Theme.surfaceText
+                    readonly property string cd: root.countdownLabel(modelData, clock.date)
 
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: vLabel.font.pixelSize + Theme.spacingS * 2
-                    height: Math.min(vLabel.implicitWidth, root.maxTitlePx) + Theme.spacingS * 2
+                    width: Math.max(cdText.implicitWidth, titleHolder.visible ? titleHolder.width : 0) + Theme.spacingXS * 2
+                    height: vCol.implicitHeight + Theme.spacingS * 2
                     radius: Theme.cornerRadius
                     color: root.chipColor(ongoing, clickable && vArea.containsMouse)
 
-                    StyledText {
-                        id: vLabel
+                    Column {
+                        id: vCol
 
                         anchors.centerIn: parent
-                        rotation: 90
-                        width: vChip.height - Theme.spacingS * 2
-                        text: vChip.labelText
-                        wrapMode: Text.NoWrap
-                        maximumLineCount: 1
-                        elide: Text.ElideRight
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: vChip.ongoing ? Theme.onPrimary : Theme.surfaceText
+                        spacing: 2
+
+                        NumericText {
+                            id: cdText
+
+                            text: vChip.cd
+                            font.pixelSize: root.countdownPx
+                            color: vChip.fg
+                            anchors.horizontalCenter: parent.horizontalCenter
+                        }
+
+                        StyledText {
+                            visible: vChip.cd !== "now" && root.showAgo && vChip.ongoing
+                            text: "ago"
+                            font.pixelSize: Math.round(root.countdownPx * 0.85)
+                            color: vChip.fg
+                            opacity: 0.85
+                            anchors.horizontalCenter: parent.horizontalCenter
+                        }
+
+                        Item {
+                            id: titleHolder
+
+                            visible: !root.countdownOnly
+                            width: Math.ceil(vTitle.implicitHeight)
+                            height: Math.min(vTitle.implicitWidth, root.maxTitlePx)
+                            anchors.horizontalCenter: parent.horizontalCenter
+
+                            StyledText {
+                                id: vTitle
+
+                                anchors.centerIn: parent
+                                rotation: 90
+                                width: titleHolder.height
+                                text: vChip.modelData.title
+                                wrapMode: Text.NoWrap
+                                maximumLineCount: 1
+                                elide: Text.ElideRight
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: vChip.fg
+                            }
+                        }
                     }
 
                     MouseArea {
