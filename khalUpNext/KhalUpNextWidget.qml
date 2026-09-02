@@ -11,11 +11,17 @@ PluginComponent {
     property string variantId: ""
     property var variantData: null
 
+    readonly property string screenName: parentScreen?.name ?? ""
+    readonly property var screenData: screenName ? (pluginData["screen_" + screenName] ?? null) : null
+
     readonly property int lookaheadHours: cfg("lookaheadHours", 12)
     readonly property int clusterMinutes: cfg("clusterMinutes", 15)
     readonly property int maxTitlePx: cfg("maxTitlePx", 180)
 
     property var shownEvents: []
+
+    popoutWidth: 340
+    popoutHeight: 330
 
     onPluginDataChanged: recompute()
     onVariantDataChanged: recompute()
@@ -24,11 +30,35 @@ PluginComponent {
     Component.onCompleted: recompute()
 
     function cfg(key, dflt) {
-        const v = variantData ? variantData[key] : undefined;
-        if (v !== undefined)
-            return v;
+        if (variantData && variantData[key] !== undefined)
+            return variantData[key];
+        if (screenData && screenData[key] !== undefined)
+            return screenData[key];
         const p = pluginData[key];
         return p !== undefined ? p : dflt;
+    }
+
+    function saveInstanceSetting(key, value) {
+        if (!pluginService)
+            return;
+        if (variantId) {
+            const patch = {};
+            patch[key] = value;
+            pluginService.updatePluginVariant(pluginId, variantId, patch);
+            return;
+        }
+        if (screenName) {
+            const data = Object.assign({}, screenData ?? {});
+            data[key] = value;
+            pluginService.savePluginData(pluginId, "screen_" + screenName, data);
+            return;
+        }
+        pluginService.savePluginData(pluginId, key, value);
+    }
+
+    function clearScreenOverride() {
+        if (pluginService && screenName)
+            pluginService.savePluginData(pluginId, "screen_" + screenName, null);
     }
 
     function openLink(url) {
@@ -63,15 +93,9 @@ PluginComponent {
     }
 
     function chipColor(ongoing, hovered) {
-        if (hovered)
-            return Theme.withAlpha(Theme.primary, 0.3);
         if (ongoing)
-            return Theme.withAlpha(Theme.primary, 0.18);
-        return Theme.withAlpha(Theme.surfaceText, 0.1);
-    }
-
-    function chipBorder(ongoing) {
-        return Theme.withAlpha(ongoing ? Theme.primary : Theme.surfaceText, 0.35);
+            return hovered ? Theme.withAlpha(Theme.primary, 0.85) : Theme.primary;
+        return hovered ? Theme.withAlpha(Theme.primary, 0.18) : Theme.withAlpha(Theme.surfaceText, 0.08);
     }
 
     function recompute() {
@@ -140,6 +164,88 @@ PluginComponent {
         onTriggered: root.refreshCalendar()
     }
 
+    popoutContent: Component {
+        PopoutComponent {
+            headerText: "Khal Up Next"
+            detailsText: root.variantId ? "Variant · " + (root.variantData?.name ?? root.variantId) : (root.screenName ? "This screen · " + root.screenName : "Defaults")
+
+            Column {
+                width: parent.width
+                topPadding: Theme.spacingM
+                spacing: Theme.spacingM
+
+                Repeater {
+                    model: [
+                        {
+                            key: "lookaheadHours",
+                            label: "Lookahead",
+                            unit: "h",
+                            min: 1,
+                            max: 24,
+                            current: root.lookaheadHours
+                        },
+                        {
+                            key: "clusterMinutes",
+                            label: "Group window",
+                            unit: "m",
+                            min: 5,
+                            max: 60,
+                            current: root.clusterMinutes
+                        },
+                        {
+                            key: "maxTitlePx",
+                            label: "Max label length",
+                            unit: "px",
+                            min: 60,
+                            max: 400,
+                            current: root.maxTitlePx
+                        }
+                    ]
+
+                    Column {
+                        id: settingRow
+
+                        required property var modelData
+
+                        width: parent.width
+                        spacing: Theme.spacingXS
+
+                        StyledText {
+                            x: Theme.spacingS
+                            text: settingRow.modelData.label
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.surfaceVariantText
+                        }
+
+                        DankSlider {
+                            id: settingSlider
+
+                            x: Theme.spacingS
+                            width: parent.width - Theme.spacingS * 2
+                            value: settingRow.modelData.current
+                            minimum: settingRow.modelData.min
+                            maximum: settingRow.modelData.max
+                            unit: settingRow.modelData.unit
+                            onSliderValueChanged: newValue => {
+                                if (!isDragging)
+                                    root.saveInstanceSetting(settingRow.modelData.key, newValue);
+                            }
+                            onSliderDragFinished: finalValue => root.saveInstanceSetting(settingRow.modelData.key, finalValue)
+                        }
+                    }
+                }
+
+                DankButton {
+                    x: Theme.spacingS
+                    visible: !root.variantId && root.screenData !== null
+                    text: "Reset to defaults"
+                    iconName: "restart_alt"
+                    onClicked: root.clearScreenOverride()
+                }
+            }
+        }
+    }
+
     horizontalBarPill: Component {
         Row {
             spacing: Theme.spacingXS
@@ -160,15 +266,13 @@ PluginComponent {
                     required property var modelData
                     readonly property bool ongoing: root.isOngoing(modelData, clock.date)
                     readonly property bool clickable: modelData.link !== ""
-                    readonly property color fg: ongoing ? Theme.primary : Theme.surfaceText
+                    readonly property color fg: ongoing ? Theme.onPrimary : Theme.surfaceText
 
                     anchors.verticalCenter: parent.verticalCenter
                     width: hRow.width + Theme.spacingS * 2
                     height: Math.min(hRow.height + Theme.spacingXS * 2, root.widgetThickness - 2)
-                    radius: height / 2
+                    radius: Theme.cornerRadius
                     color: root.chipColor(ongoing, clickable && hArea.containsMouse)
-                    border.width: 1
-                    border.color: root.chipBorder(ongoing)
 
                     Row {
                         id: hRow
@@ -233,10 +337,8 @@ PluginComponent {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: vLabel.font.pixelSize + Theme.spacingS * 2
                     height: Math.min(vLabel.implicitWidth, root.maxTitlePx) + Theme.spacingS * 2
-                    radius: width / 2
+                    radius: Theme.cornerRadius
                     color: root.chipColor(ongoing, clickable && vArea.containsMouse)
-                    border.width: 1
-                    border.color: root.chipBorder(ongoing)
 
                     StyledText {
                         id: vLabel
@@ -249,7 +351,7 @@ PluginComponent {
                         maximumLineCount: 1
                         elide: Text.ElideRight
                         font.pixelSize: Theme.fontSizeSmall
-                        color: vChip.ongoing ? Theme.primary : Theme.surfaceText
+                        color: vChip.ongoing ? Theme.onPrimary : Theme.surfaceText
                     }
 
                     MouseArea {
