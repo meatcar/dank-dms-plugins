@@ -250,24 +250,29 @@ PluginComponent {
                         id: vCol
 
                         anchors.centerIn: parent
-                        spacing: 2
+                        spacing: Theme.spacingXS
 
-                        NumericText {
-                            id: cdText
-
-                            text: vChip.cd
-                            font.pixelSize: root.countdownPx
-                            color: vChip.fg
+                        Column {
+                            spacing: 2
                             anchors.horizontalCenter: parent.horizontalCenter
-                        }
 
-                        StyledText {
-                            visible: vChip.cd !== "now" && root.showAgo && vChip.ongoing
-                            text: "ago"
-                            font.pixelSize: Math.round(root.countdownPx * 0.85)
-                            color: vChip.fg
-                            opacity: 0.85
-                            anchors.horizontalCenter: parent.horizontalCenter
+                            NumericText {
+                                id: cdText
+
+                                text: vChip.cd
+                                font.pixelSize: root.countdownPx
+                                color: vChip.fg
+                                anchors.horizontalCenter: parent.horizontalCenter
+                            }
+
+                            StyledText {
+                                visible: vChip.cd !== "now" && root.showAgo && vChip.ongoing
+                                text: "ago"
+                                font.pixelSize: Math.round(root.countdownPx * 0.85)
+                                color: vChip.fg
+                                opacity: 0.85
+                                anchors.horizontalCenter: parent.horizontalCenter
+                            }
                         }
 
                         Item {
