@@ -34,23 +34,23 @@ QtObject {
     }
 
     function eventItem(ev, dayLabel, keywords, use24h) {
-        const link = Agenda.findLink(ev, keywords);
+        const info = Agenda.findLink(ev, keywords);
         return {
             name: ev.title,
             icon: ev.allDay || ev.isMultiDay ? "material:today" : "material:event",
-            comment: dayLabel + " · " + Agenda.timeLabel(ev, use24h) + (link ? "" : " · no link"),
-            action: link ? "open:" + link : "none",
+            comment: dayLabel + " · " + Agenda.timeLabel(ev, use24h) + (info.url ? "" : " · no link"),
+            action: info.url ? "open:" + info.url : "none",
             categories: ["Agenda"]
         };
     }
 
     function commandItem(name, ev, keywords, use24h) {
-        const link = Agenda.findLink(ev, keywords);
+        const info = Agenda.findLink(ev, keywords);
         return {
             name: name,
             icon: "material:videocam",
-            comment: ev.title + " · " + Agenda.timeLabel(ev, use24h) + (link ? "" : " · no link"),
-            action: link ? "open:" + link : "none",
+            comment: ev.title + " · " + Agenda.timeLabel(ev, use24h),
+            action: "open:" + info.url,
             categories: ["Agenda"]
         };
     }
@@ -71,15 +71,15 @@ QtObject {
             });
         }
 
-        const timed = [];
+        const meetings = [];
         for (const d of days) {
             for (const ev of d.events) {
-                if (!ev.allDay && !ev.isMultiDay)
-                    timed.push(ev);
+                if (!ev.allDay && !ev.isMultiDay && Agenda.findLink(ev, keywords).meeting)
+                    meetings.push(ev);
             }
         }
-        const ongoing = timed.filter(ev => ev.start.getTime() <= now.getTime());
-        const upcoming = timed.filter(ev => ev.start.getTime() > now.getTime());
+        const ongoing = meetings.filter(ev => ev.start.getTime() <= now.getTime());
+        const upcoming = meetings.filter(ev => ev.start.getTime() > now.getTime());
 
         const items = [];
         const current = ongoing.length > 0 ? ongoing[0] : upcoming[0];

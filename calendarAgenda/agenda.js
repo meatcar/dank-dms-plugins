@@ -13,9 +13,9 @@ function findLink(ev, keywords) {
   const urls = hay.match(/https?:\/\/[^\s"'<>\\]+/g) || [];
   const clean = (u) => u.replace(/[),.;!?]+$/, "");
   for (const u of urls) {
-    if (keywords.some((k) => u.includes(k))) return clean(u);
+    if (keywords.some((k) => u.includes(k))) return { url: clean(u), meeting: true };
   }
-  return urls.length > 0 ? clean(urls[0]) : "";
+  return { url: urls.length > 0 ? clean(urls[0]) : "", meeting: false };
 }
 
 function browserArgs(command, url) {

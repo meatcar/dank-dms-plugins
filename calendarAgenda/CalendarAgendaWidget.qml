@@ -43,7 +43,7 @@ PluginComponent {
             Quickshell.execDetached(Agenda.browserArgs(browserCommand, url));
     }
 
-    function meetingLink(ev) {
+    function linkInfo(ev) {
         return Agenda.findLink(ev, Agenda.parseKeywords(meetingKeywords));
     }
 
@@ -96,9 +96,8 @@ PluginComponent {
             }
         }
         shownEvents = list.map(ev => Object.assign({}, ev, {
-                link: meetingLink(ev)
+                link: linkInfo(ev).url
             }));
-        setVisibilityOverride(list.length > 0);
 
         const days = [];
         for (let off = 0; off < 2; off++) {
@@ -106,10 +105,14 @@ PluginComponent {
             const evs = Agenda.agendaForDay(CalendarService.getEventsForDate(day), now);
             days.push({
                 label: off === 0 ? "Today" : "Tomorrow",
-                events: evs.map(ev => Object.assign({}, ev, {
-                        link: meetingLink(ev),
+                events: evs.map(ev => {
+                    const info = linkInfo(ev);
+                    return Object.assign({}, ev, {
+                        link: info.url,
+                        meeting: info.meeting,
                         time: Agenda.timeLabel(ev, SettingsData.use24HourClock)
-                    }))
+                    });
+                })
             });
         }
         agendaDays = days;
@@ -234,9 +237,9 @@ PluginComponent {
 
                                     visible: agendaRow.clickable
                                     anchors.verticalCenter: parent.verticalCenter
-                                    name: "videocam"
+                                    name: agendaRow.modelData.meeting ? "videocam" : "open_in_new"
                                     size: Theme.fontSizeMedium + 2
-                                    color: Theme.primary
+                                    color: agendaRow.modelData.meeting ? Theme.primary : Theme.surfaceVariantText
                                 }
                             }
 
