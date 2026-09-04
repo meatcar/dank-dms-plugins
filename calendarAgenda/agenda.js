@@ -74,3 +74,33 @@ function agendaForDay(events, now) {
   });
   return out;
 }
+
+function planCallReminders(events, now, leadMinutes, keywords, notified) {
+  const due = [];
+  const retained = {};
+  let nextDelayMs = -1;
+  const nowMs = now.getTime();
+
+  for (const ev of events) {
+    if (ev.allDay || ev.isMultiDay || !findLink(ev, keywords).meeting) continue;
+
+    const startMs = ev.start.getTime();
+    if (startMs <= nowMs) continue;
+
+    const key = String(ev.id || ev.title) + "_" + startMs;
+    if (notified[key] || retained[key]) {
+      retained[key] = true;
+      continue;
+    }
+
+    const delayMs = startMs - nowMs - leadMinutes * 60000;
+    if (delayMs <= 0) {
+      due.push(ev);
+      retained[key] = true;
+    } else if (nextDelayMs < 0 || delayMs < nextDelayMs) {
+      nextDelayMs = delayMs;
+    }
+  }
+
+  return { due, notified: retained, nextDelayMs };
+}

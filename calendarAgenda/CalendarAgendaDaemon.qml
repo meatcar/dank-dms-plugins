@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import qs.Services
 import "agenda.js" as Agenda
@@ -8,6 +9,41 @@ Item {
 
     property var pluginService: null
     property string pluginId: "calendarAgenda"
+    property var notifiedCalls: ({})
+
+    onPluginServiceChanged: checkCallReminders()
+
+    function meetingKeywords() {
+        const value = pluginService ? pluginService.loadPluginData(pluginId, "meetingKeywords", Agenda.DEFAULT_KEYWORDS) : Agenda.DEFAULT_KEYWORDS;
+        return Agenda.parseKeywords(value);
+    }
+
+    function notifyCall(ev, now) {
+        const minutes = Math.max(1, Math.ceil((ev.start.getTime() - now.getTime()) / 60000));
+        const summary = minutes === 1 ? "Call in 1 minute" : "Call in " + minutes + " minutes";
+        Quickshell.execDetached(["notify-send", "--urgency=critical", "--app-name=Calendar Agenda", "--icon=calendar_month", summary, ev.title]);
+    }
+
+    function checkCallReminders() {
+        const now = new Date();
+        const events = [];
+        for (let off = 0; off < 2; off++) {
+            const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off);
+            for (const ev of CalendarService.getEventsForDate(day))
+                events.push(ev);
+        }
+
+        const plan = Agenda.planCallReminders(events, now, 5, meetingKeywords(), notifiedCalls);
+        for (const ev of plan.due)
+            notifyCall(ev, now);
+        notifiedCalls = plan.notified;
+
+        reminderTimer.stop();
+        if (plan.nextDelayMs >= 0) {
+            reminderTimer.interval = Math.max(1, plan.nextDelayMs);
+            reminderTimer.start();
+        }
+    }
 
     // NOTE: the one poller for all surfaces: bar widgets and the launcher only read
     // CalendarService + the colorById global var, so N instances cost one khal spawn.
@@ -25,6 +61,7 @@ Item {
         }
         CalendarService.loadEvents(start, end);
         colorProcess.running = true;
+        checkCallReminders();
     }
 
     Timer {
@@ -33,6 +70,30 @@ Item {
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refresh()
+    }
+
+    Timer {
+        id: reminderTimer
+
+        repeat: false
+        onTriggered: root.checkCallReminders()
+    }
+
+    Connections {
+        target: CalendarService
+
+        function onEventsByDateChanged() {
+            root.checkCallReminders();
+        }
+    }
+
+    Connections {
+        target: root.pluginService
+
+        function onPluginDataChanged(changedPluginId) {
+            if (changedPluginId === root.pluginId)
+                root.checkCallReminders();
+        }
     }
 
     Process {
