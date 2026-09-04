@@ -18,10 +18,20 @@ Item {
         return Agenda.parseKeywords(value);
     }
 
+    function openLink(url) {
+        const command = pluginService ? pluginService.loadPluginData(pluginId, "browserCommand", "xdg-open") : "xdg-open";
+        Quickshell.execDetached(Agenda.browserArgs(command, url));
+    }
+
     function notifyCall(ev, now) {
         const minutes = Math.max(1, Math.ceil((ev.start.getTime() - now.getTime()) / 60000));
         const summary = minutes === 1 ? "Call in 1 minute" : "Call in " + minutes + " minutes";
-        Quickshell.execDetached(["notify-send", "--urgency=critical", "--app-name=Calendar Agenda", "--icon=calendar_month", summary, ev.title]);
+        const notification = callNotificationComponent.createObject(root, {
+            meetingUrl: Agenda.findLink(ev, meetingKeywords()).url,
+            summary: summary,
+            body: ev.title
+        });
+        notification.running = true;
     }
 
     function checkCallReminders() {
@@ -93,6 +103,29 @@ Item {
         function onPluginDataChanged(changedPluginId) {
             if (changedPluginId === root.pluginId)
                 root.checkCallReminders();
+        }
+    }
+
+    Component {
+        id: callNotificationComponent
+
+        Process {
+            id: callNotification
+
+            required property string meetingUrl
+            required property string summary
+            required property string body
+
+            command: ["notify-send", "--urgency=critical", "--app-name=Calendar Agenda", "--icon=calendar_month", "--action=join=Join call", "--wait", summary, body]
+
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    if (text.trim() === "join")
+                        root.openLink(callNotification.meetingUrl);
+                }
+            }
+
+            onExited: destroy()
         }
     }
 

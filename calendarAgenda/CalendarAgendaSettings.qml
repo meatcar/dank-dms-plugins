@@ -111,7 +111,7 @@ PluginSettings {
     StringSetting {
         settingKey: "browserCommand"
         label: "Open links with"
-        description: "Command that receives the meeting URL"
+        description: "Command that receives the meeting URL; use a browser-specific flag such as --new-window when needed"
         defaultValue: "xdg-open"
         placeholder: "xdg-open"
     }
