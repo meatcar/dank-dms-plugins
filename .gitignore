@@ -6,3 +6,6 @@ results/
 .agents/
 .codex/
 .claude/
+
+# amp
+.amp/portals/*
