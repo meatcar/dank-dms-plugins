@@ -85,6 +85,22 @@ PluginSettings {
     }
 
     StringSetting {
+        settingKey: "hiddenDuplicateTitles"
+        label: "Hidden duplicate titles"
+        description: "Comma-separated exact titles; hide matching bar chips when another event has the same start and end"
+        defaultValue: ""
+        placeholder: "Busy"
+    }
+
+    StringSetting {
+        settingKey: "hiddenDuplicateUrlKeywords"
+        label: "Hidden duplicate URL keywords"
+        description: "Comma-separated URL fragments; hide matching bar chips when another event has the same start and end"
+        defaultValue: ""
+        placeholder: "notion.so"
+    }
+
+    StringSetting {
         settingKey: "meetingKeywords"
         label: "Meeting link keywords"
         description: "Comma-separated; the first URL in an event matching one of these is its meeting link"

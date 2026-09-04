@@ -20,6 +20,8 @@ PluginComponent {
     readonly property string meetingKeywords: cfg("meetingKeywords", Agenda.DEFAULT_KEYWORDS)
     readonly property var keywordList: Agenda.parseKeywords(meetingKeywords)
     readonly property string browserCommand: cfg("browserCommand", "xdg-open")
+    readonly property string hiddenDuplicateTitles: cfg("hiddenDuplicateTitles", "")
+    readonly property string hiddenDuplicateUrlKeywords: cfg("hiddenDuplicateUrlKeywords", "")
 
     readonly property int countdownPx: Math.round(Theme.barTextSize(barThickness, barConfig?.fontScale, barConfig?.maximizeWidgetText) * 0.85)
 
@@ -32,6 +34,8 @@ PluginComponent {
     onVariantDataChanged: scheduleRecompute()
     onLookaheadHoursChanged: scheduleRecompute()
     onClusterMinutesChanged: scheduleRecompute()
+    onHiddenDuplicateTitlesChanged: scheduleRecompute()
+    onHiddenDuplicateUrlKeywordsChanged: scheduleRecompute()
     onPluginServiceChanged: syncColors()
     Component.onCompleted: syncColors()
 
@@ -64,6 +68,25 @@ PluginComponent {
 
     function linkInfo(ev) {
         return Agenda.findLink(ev, keywordList);
+    }
+
+    function withoutHiddenDuplicates(events, titles, urlKeywords) {
+        const normalizedTitles = titles.map(value => String(value).trim().toLowerCase());
+        const normalizedUrlKeywords = urlKeywords.map(value => String(value).trim().toLowerCase());
+        const matches = ev => {
+            const title = String(ev.title || "").trim().toLowerCase();
+            if (normalizedTitles.includes(title))
+                return true;
+            const url = String(ev.url || "").toLowerCase();
+            return normalizedUrlKeywords.some(value => url.includes(value));
+        };
+
+        const representedIntervals = {};
+        for (const ev of events) {
+            if (!matches(ev))
+                representedIntervals[ev.start.getTime() + "_" + ev.end.getTime()] = true;
+        }
+        return events.filter(ev => !matches(ev) || !representedIntervals[ev.start.getTime() + "_" + ev.end.getTime()]);
     }
 
     function countdownParts(ev, now) {
@@ -111,9 +134,10 @@ PluginComponent {
                 all.push(ev);
             }
         }
-        all.sort((a, b) => a.start.getTime() - b.start.getTime());
-        const list = all.filter(ev => isOngoing(ev, now));
-        const upcoming = all.filter(ev => !isOngoing(ev, now));
+        const visible = withoutHiddenDuplicates(all, Agenda.parseKeywords(hiddenDuplicateTitles), Agenda.parseKeywords(hiddenDuplicateUrlKeywords));
+        visible.sort((a, b) => a.start.getTime() - b.start.getTime());
+        const list = visible.filter(ev => isOngoing(ev, now));
+        const upcoming = visible.filter(ev => !isOngoing(ev, now));
         if (upcoming.length > 0) {
             const first = upcoming[0].start.getTime();
             for (const ev of upcoming) {
