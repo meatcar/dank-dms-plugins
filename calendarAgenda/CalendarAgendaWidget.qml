@@ -66,16 +66,24 @@ PluginComponent {
         return Agenda.findLink(ev, keywordList);
     }
 
-    function countdownLabel(ev, now) {
+    function countdownParts(ev, now) {
         const mins = Math.round((ev.start.getTime() - now.getTime()) / 60000);
         if (mins === 0)
-            return "now";
-        const a = Math.abs(mins);
-        return a < 60 ? a + "m" : Math.floor(a / 60) + "h";
+            return ["now"];
+
+        const absoluteMinutes = Math.abs(mins);
+        if (absoluteMinutes < 60)
+            return [absoluteMinutes + "m"];
+
+        const parts = [Math.floor(absoluteMinutes / 60) + "h"];
+        const remainingMinutes = absoluteMinutes % 60;
+        if (remainingMinutes > 0)
+            parts.push(remainingMinutes + "m");
+        return parts;
     }
 
     function relLabel(ev, now) {
-        const cd = countdownLabel(ev, now);
+        const cd = countdownParts(ev, now).join(" ");
         if (cd !== "now" && showAgo && isOngoing(ev, now))
             return cd + " ago";
         return cd;
@@ -314,19 +322,11 @@ PluginComponent {
                         id: hRow
 
                         anchors.centerIn: parent
-                        spacing: 0
+                        spacing: Theme.spacingXS
 
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.relLabel(hChip.modelData, clock.date)
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: hChip.fg
-                        }
-
-                        StyledText {
-                            visible: !root.countdownOnly
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: " · "
                             font.pixelSize: Theme.fontSizeSmall
                             color: hChip.fg
                         }
@@ -378,10 +378,10 @@ PluginComponent {
                     readonly property bool ongoing: root.isOngoing(modelData, clock.date)
                     readonly property bool clickable: modelData.link !== ""
                     readonly property color fg: Theme.onPrimary
-                    readonly property string cd: root.countdownLabel(modelData, clock.date)
+                    readonly property var cdParts: root.countdownParts(modelData, clock.date)
 
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.max(cdText.implicitWidth, titleHolder.visible ? titleHolder.width : 0) + Theme.spacingXS * 2
+                    width: Math.max(countdownColumn.implicitWidth, titleHolder.visible ? titleHolder.width : 0) + Theme.spacingXS * 2
                     height: vCol.implicitHeight + Theme.spacingS * 2
                     radius: Theme.cornerRadius
                     color: root.chipColor(ongoing, clickable && vArea.containsMouse)
@@ -393,20 +393,28 @@ PluginComponent {
                         spacing: Theme.spacingXS
 
                         Column {
+                            id: countdownColumn
+
                             spacing: 2
                             anchors.horizontalCenter: parent.horizontalCenter
 
                             NumericText {
-                                id: cdText
+                                text: vChip.cdParts[0]
+                                font.pixelSize: root.countdownPx
+                                color: vChip.fg
+                                anchors.horizontalCenter: parent.horizontalCenter
+                            }
 
-                                text: vChip.cd
+                            NumericText {
+                                visible: vChip.cdParts.length > 1
+                                text: visible ? vChip.cdParts[1] : ""
                                 font.pixelSize: root.countdownPx
                                 color: vChip.fg
                                 anchors.horizontalCenter: parent.horizontalCenter
                             }
 
                             StyledText {
-                                visible: vChip.cd !== "now" && root.showAgo && vChip.ongoing
+                                visible: vChip.cdParts[0] !== "now" && root.showAgo && vChip.ongoing
                                 text: "ago"
                                 font.pixelSize: Math.round(root.countdownPx * 0.85)
                                 color: vChip.fg
