@@ -17,7 +17,7 @@ PluginSettings {
         nameField.text = v.name || "";
         lookaheadSlider.value = v.lookaheadHours || 12;
         clusterSlider.value = v.clusterMinutes || 15;
-        titleSlider.value = v.maxTitlePx || 180;
+        sectionSlider.value = v.maxTitlePx || 180;
         countdownOnlyToggle.checked = v.countdownOnly === true;
         showAgoToggle.checked = v.showAgo !== false;
     }
@@ -27,7 +27,7 @@ PluginSettings {
         nameField.text = "";
         lookaheadSlider.value = 12;
         clusterSlider.value = 15;
-        titleSlider.value = 180;
+        sectionSlider.value = 180;
         countdownOnlyToggle.checked = false;
         showAgoToggle.checked = true;
     }
@@ -62,8 +62,8 @@ PluginSettings {
 
     SliderSetting {
         settingKey: "maxTitlePx"
-        label: "Max label length"
-        description: "Ellipsize event titles longer than this"
+        label: "Max section length"
+        description: "Limit the whole agenda section; event titles share the space. Applies to height on vertical bars."
         defaultValue: 180
         minimum: 60
         maximum: 400
@@ -236,13 +236,13 @@ PluginSettings {
                 spacing: Theme.spacingXS
 
                 StyledText {
-                    text: "Max label length (px)"
+                    text: "Max section length (px)"
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.surfaceVariantText
                 }
 
                 DSlider {
-                    id: titleSlider
+                    id: sectionSlider
 
                     width: parent.width
                     value: 180
@@ -307,7 +307,7 @@ PluginSettings {
                     const cfg = {
                         lookaheadHours: lookaheadSlider.value,
                         clusterMinutes: clusterSlider.value,
-                        maxTitlePx: titleSlider.value,
+                        maxTitlePx: sectionSlider.value,
                         countdownOnly: countdownOnlyToggle.checked,
                         showAgo: showAgoToggle.checked
                     };

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import qs.Common
 import qs.Modules.Plugins
@@ -14,7 +15,7 @@ PluginComponent {
 
     readonly property int lookaheadHours: cfg("lookaheadHours", 12)
     readonly property int clusterMinutes: cfg("clusterMinutes", 15)
-    readonly property int maxTitlePx: cfg("maxTitlePx", 180)
+    readonly property int maxSectionPx: cfg("maxTitlePx", 180)
     readonly property bool showAgo: cfg("showAgo", true)
     readonly property bool countdownOnly: cfg("countdownOnly", false)
     readonly property string meetingKeywords: cfg("meetingKeywords", Agenda.DEFAULT_KEYWORDS)
@@ -315,66 +316,87 @@ PluginComponent {
     }
 
     horizontalBarPill: Component {
-        Row {
-            spacing: Theme.spacingXS
+        Item {
+            implicitWidth: Math.min(hLayout.implicitWidth, root.maxSectionPx)
+            implicitHeight: hLayout.implicitHeight
 
-            DIcon {
-                name: root.shownEvents.length > 0 ? "event_upcoming" : "calendar_month"
-                size: root.iconSize
-                color: Theme.primary
-                anchors.verticalCenter: parent.verticalCenter
-            }
+            RowLayout {
+                id: hLayout
 
-            Repeater {
-                model: root.shownEvents
+                anchors.fill: parent
+                spacing: Theme.spacingXS
 
-                Rectangle {
-                    id: hChip
+                DIcon {
+                    name: root.shownEvents.length > 0 ? "event_upcoming" : "calendar_month"
+                    size: root.iconSize
+                    color: Theme.primary
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: root.iconSize
+                    Layout.preferredHeight: root.iconSize
+                }
 
-                    required property var modelData
-                    readonly property bool ongoing: root.isOngoing(modelData, clock.date)
-                    readonly property bool clickable: modelData.link !== ""
-                    readonly property color fg: Theme.onPrimary
+                Repeater {
+                    model: root.shownEvents
 
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: hRow.width + Theme.spacingS * 2
-                    height: Math.min(hRow.height + Theme.spacingXS * 2, root.widgetThickness - 2)
-                    radius: Theme.cornerRadius
-                    color: root.chipColor(ongoing, clickable && hArea.containsMouse)
+                    Rectangle {
+                        id: hChip
 
-                    Row {
-                        id: hRow
+                        required property var modelData
+                        readonly property bool ongoing: root.isOngoing(modelData, clock.date)
+                        readonly property bool clickable: modelData.link !== ""
+                        readonly property color fg: Theme.onPrimary
 
-                        anchors.centerIn: parent
-                        spacing: Theme.spacingXS
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: Math.min(implicitWidth, Math.max(0, (hLayout.width - root.iconSize - hLayout.spacing * root.shownEvents.length) / root.shownEvents.length))
+                        Layout.maximumWidth: implicitWidth
+                        implicitWidth: hCountdown.implicitWidth + (hTitle.visible ? hTitle.implicitWidth + Theme.spacingXS : 0) + Theme.spacingS * 2
+                        implicitHeight: Math.min(hRow.implicitHeight + Theme.spacingXS * 2, root.widgetThickness - 2)
+                        radius: Theme.cornerRadius
+                        color: root.chipColor(ongoing, clickable && hArea.containsMouse)
 
-                        StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.relLabel(hChip.modelData, clock.date)
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: hChip.fg
+                        Row {
+                            id: hRow
+
+                            anchors.centerIn: parent
+                            width: Math.max(0, parent.width - Theme.spacingS * 2)
+                            spacing: Theme.spacingXS
+
+                            StyledText {
+                                id: hCountdown
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(implicitWidth, hRow.width)
+                                text: root.relLabel(hChip.modelData, clock.date)
+                                wrapMode: Text.NoWrap
+                                elide: Text.ElideRight
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: hChip.fg
+                            }
+
+                            StyledText {
+                                id: hTitle
+
+                                visible: !root.countdownOnly
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.max(0, hRow.width - hCountdown.width - hRow.spacing)
+                                wrapMode: Text.NoWrap
+                                maximumLineCount: 1
+                                elide: Text.ElideRight
+                                text: hChip.modelData.title
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: hChip.fg
+                            }
                         }
 
-                        StyledText {
-                            visible: !root.countdownOnly
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, root.maxTitlePx)
-                            wrapMode: Text.NoWrap
-                            maximumLineCount: 1
-                            elide: Text.ElideRight
-                            text: hChip.modelData.title
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: hChip.fg
+                        MouseArea {
+                            id: hArea
+
+                            anchors.fill: parent
+                            hoverEnabled: hChip.clickable
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: hChip.clickable ? root.openLink(hChip.modelData.link) : root.triggerPopout()
                         }
-                    }
-
-                    MouseArea {
-                        id: hArea
-
-                        anchors.fill: parent
-                        hoverEnabled: hChip.clickable
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: hChip.clickable ? root.openLink(hChip.modelData.link) : root.triggerPopout()
                     }
                 }
             }
@@ -382,102 +404,118 @@ PluginComponent {
     }
 
     verticalBarPill: Component {
-        Column {
-            spacing: Theme.spacingXS
+        Item {
+            implicitWidth: vLayout.implicitWidth
+            implicitHeight: Math.min(vLayout.implicitHeight, root.maxSectionPx)
 
-            DIcon {
-                name: root.shownEvents.length > 0 ? "event_upcoming" : "calendar_month"
-                size: root.iconSize
-                color: Theme.primary
-                anchors.horizontalCenter: parent.horizontalCenter
-            }
+            ColumnLayout {
+                id: vLayout
 
-            Repeater {
-                model: root.shownEvents
+                anchors.fill: parent
+                spacing: Theme.spacingXS
 
-                Rectangle {
-                    id: vChip
+                DIcon {
+                    name: root.shownEvents.length > 0 ? "event_upcoming" : "calendar_month"
+                    size: root.iconSize
+                    color: Theme.primary
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: root.iconSize
+                    Layout.preferredHeight: root.iconSize
+                }
 
-                    required property var modelData
-                    readonly property bool ongoing: root.isOngoing(modelData, clock.date)
-                    readonly property bool clickable: modelData.link !== ""
-                    readonly property color fg: Theme.onPrimary
-                    readonly property var cdParts: root.countdownParts(modelData, clock.date)
+                Repeater {
+                    model: root.shownEvents
 
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.max(countdownColumn.implicitWidth, titleHolder.visible ? titleHolder.width : 0) + Theme.spacingXS * 2
-                    height: vCol.implicitHeight + Theme.spacingS * 2
-                    radius: Theme.cornerRadius
-                    color: root.chipColor(ongoing, clickable && vArea.containsMouse)
+                    Rectangle {
+                        id: vChip
 
-                    Column {
-                        id: vCol
+                        required property var modelData
+                        readonly property bool ongoing: root.isOngoing(modelData, clock.date)
+                        readonly property bool clickable: modelData.link !== ""
+                        readonly property color fg: Theme.onPrimary
+                        readonly property var cdParts: root.countdownParts(modelData, clock.date)
 
-                        anchors.centerIn: parent
-                        spacing: Theme.spacingXS
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: Math.min(implicitHeight, Math.max(0, (vLayout.height - root.iconSize - vLayout.spacing * root.shownEvents.length) / root.shownEvents.length))
+                        Layout.maximumHeight: implicitHeight
+                        implicitWidth: Math.max(countdownColumn.implicitWidth, titleHolder.visible ? titleHolder.width : 0) + Theme.spacingXS * 2
+                        implicitHeight: countdownColumn.implicitHeight + (titleHolder.visible ? vTitle.implicitWidth + Theme.spacingXS : 0) + Theme.spacingS * 2
+                        radius: Theme.cornerRadius
+                        color: root.chipColor(ongoing, clickable && vArea.containsMouse)
 
                         Column {
-                            id: countdownColumn
+                            id: vCol
 
-                            spacing: 2
-                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.centerIn: parent
+                            height: Math.max(0, parent.height - Theme.spacingS * 2)
+                            spacing: Theme.spacingXS
 
-                            NumericText {
-                                text: vChip.cdParts[0]
-                                font.pixelSize: root.countdownPx
-                                color: vChip.fg
+                            Column {
+                                id: countdownColumn
+
+                                spacing: 2
+                                height: Math.min(implicitHeight, vCol.height)
+                                clip: true
                                 anchors.horizontalCenter: parent.horizontalCenter
+
+                                NumericText {
+                                    text: vChip.cdParts[0]
+                                    font.pixelSize: root.countdownPx
+                                    color: vChip.fg
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                }
+
+                                NumericText {
+                                    visible: vChip.cdParts.length > 1
+                                    text: visible ? vChip.cdParts[1] : ""
+                                    font.pixelSize: root.countdownPx
+                                    color: vChip.fg
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                }
+
+                                StyledText {
+                                    visible: vChip.cdParts[0] !== "now" && root.showAgo && vChip.ongoing
+                                    text: "ago"
+                                    font.pixelSize: Math.round(root.countdownPx * 0.85)
+                                    color: vChip.fg
+                                    opacity: 0.85
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                }
                             }
 
-                            NumericText {
-                                visible: vChip.cdParts.length > 1
-                                text: visible ? vChip.cdParts[1] : ""
-                                font.pixelSize: root.countdownPx
-                                color: vChip.fg
-                                anchors.horizontalCenter: parent.horizontalCenter
-                            }
+                            Item {
+                                id: titleHolder
 
-                            StyledText {
-                                visible: vChip.cdParts[0] !== "now" && root.showAgo && vChip.ongoing
-                                text: "ago"
-                                font.pixelSize: Math.round(root.countdownPx * 0.85)
-                                color: vChip.fg
-                                opacity: 0.85
+                                visible: !root.countdownOnly
+                                width: Math.ceil(vTitle.implicitHeight)
+                                height: Math.max(0, vCol.height - countdownColumn.height - vCol.spacing)
                                 anchors.horizontalCenter: parent.horizontalCenter
+
+                                StyledText {
+                                    id: vTitle
+
+                                    anchors.centerIn: parent
+                                    rotation: 90
+                                    width: titleHolder.height
+                                    text: vChip.modelData.title
+                                    wrapMode: Text.NoWrap
+                                    maximumLineCount: 1
+                                    elide: Text.ElideRight
+                                    font.pixelSize: Theme.fontSizeSmall
+                                    color: vChip.fg
+                                }
                             }
                         }
 
-                        Item {
-                            id: titleHolder
+                        MouseArea {
+                            id: vArea
 
-                            visible: !root.countdownOnly
-                            width: Math.ceil(vTitle.implicitHeight)
-                            height: Math.min(vTitle.implicitWidth, root.maxTitlePx)
-                            anchors.horizontalCenter: parent.horizontalCenter
-
-                            StyledText {
-                                id: vTitle
-
-                                anchors.centerIn: parent
-                                rotation: 90
-                                width: titleHolder.height
-                                text: vChip.modelData.title
-                                wrapMode: Text.NoWrap
-                                maximumLineCount: 1
-                                elide: Text.ElideRight
-                                font.pixelSize: Theme.fontSizeSmall
-                                color: vChip.fg
-                            }
+                            anchors.fill: parent
+                            hoverEnabled: vChip.clickable
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: vChip.clickable ? root.openLink(vChip.modelData.link) : root.triggerPopout()
                         }
-                    }
-
-                    MouseArea {
-                        id: vArea
-
-                        anchors.fill: parent
-                        hoverEnabled: vChip.clickable
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: vChip.clickable ? root.openLink(vChip.modelData.link) : root.triggerPopout()
                     }
                 }
             }
