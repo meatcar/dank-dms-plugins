@@ -129,7 +129,7 @@ PluginSettings {
     StringSetting {
         settingKey: "meetingKeywords"
         label: "Meeting link keywords"
-        description: "Comma-separated; the first URL in an event matching one of these is its meeting link"
+        description: "Comma-separated; built-in providers require join paths, custom fragments are case-sensitive. Google and Outlook wrappers are unwrapped. Clear to disable call detection, not link opening."
         defaultValue: Agenda.DEFAULT_KEYWORDS
         placeholder: Agenda.DEFAULT_KEYWORDS
     }

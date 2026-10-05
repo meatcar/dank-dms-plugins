@@ -8,11 +8,39 @@ function parseKeywords(str) {
     .filter((s) => s.length > 0);
 }
 
-var URL_RE = /https?:\/\/[^\s"'<>\\]+/g;
+var URL_RE = /https?:\/\/[^\s"'<>\\]+/gi;
 var TRAILING_PUNCT_RE = /[),.;!?]+$/;
 
-function cleanUrl(u) {
-  return u.replace(TRAILING_PUNCT_RE, "");
+function cleanUrl(u, parenthesized) {
+  if (parenthesized) u = u.replace(/\)[,.;!?]*$/, "");
+  return /[?#]/.test(u) ? u : u.replace(TRAILING_PUNCT_RE, "");
+}
+
+function invitationUrls(ev) {
+  const urls = [];
+  let count = 0;
+  for (const field of [ev.url, ev.location, ev.description]) {
+    const source = String(field || "");
+    const text = source.slice(0, 65536);
+    URL_RE.lastIndex = 0;
+    let match;
+    while ((match = URL_RE.exec(text)) !== null) {
+      if (count++ === 128) return urls;
+      if (
+        match[0].length > 8192 ||
+        (source.length > text.length && URL_RE.lastIndex === text.length)
+      )
+        continue;
+      const prefix = text.slice(0, match.index);
+      const attribute = /<[a-z][^<>]*=\s*["']?$/i.test(prefix);
+      urls.push(
+        attribute
+          ? match[0].replace(/&(?:amp|#0*38|#x0*26);/gi, "&")
+          : cleanUrl(match[0], prefix.endsWith("(")),
+      );
+    }
+  }
+  return urls;
 }
 
 var JOIN_PATHS = {
@@ -41,14 +69,77 @@ function isMeetingUrl(url, keyword) {
   return JOIN_PATHS[provider].test(parts[2]);
 }
 
-function findLink(ev, keywords) {
-  const hay = [ev.url, ev.location, ev.description].join(" ");
-  const urls = hay.match(URL_RE) || [];
-  for (const u of urls) {
-    const url = cleanUrl(u);
-    if (keywords.some((k) => isMeetingUrl(url, k))) return { url, meeting: true };
+function normalizeInvitationUrl(url) {
+  const seen = [];
+  for (let depth = 0; depth <= 3; depth++) {
+    if (url.length > 8192 || /[\s"<>\\]|%(?![0-9a-f]{2})/i.test(url) || seen.includes(url))
+      return "";
+    seen.push(url);
+    const parts = url.match(/^https?:\/\/([^/?#]+)([^?#]*)(?:\?([^#]*))?(?:#.*)?$/i);
+    if (!parts) return "";
+    const host = parts[1].toLowerCase();
+    const google = (host === "google.com" || host === "www.google.com") && parts[2] === "/url";
+    const outlook =
+      /^(?:[a-z0-9-]+\.)*safelinks\.protection\.outlook\.com$/.test(host) &&
+      (parts[2] === "/" || parts[2] === "");
+    if (!google && !outlook) return url;
+    if (depth === 3) return "";
+
+    const params = (parts[3] || "").split("&");
+    const target = params.find((param) => (google ? /^(?:q|url)=/ : /^url=/).test(param));
+    if (!target) return "";
+    try {
+      url = decodeURIComponent(target.slice(target.indexOf("=") + 1));
+    } catch (e) {
+      return "";
+    }
   }
-  return { url: urls.length > 0 ? cleanUrl(urls[0]) : "", meeting: false };
+  return "";
+}
+
+function richerZoomUrl(preferred, candidate) {
+  if (!isMeetingUrl(preferred, "zoom.us") || !isMeetingUrl(candidate, "zoom.us")) return false;
+  const pattern = /^https?:\/\/([^/?#]+)([^?#]*)(?:\?([^#]*))?(#.*)?$/i;
+  const first = preferred.match(pattern);
+  const later = candidate.match(pattern);
+  if (
+    first[1].toLowerCase() !== later[1].toLowerCase() ||
+    first[2].replace(/\/$/, "") !== later[2].replace(/\/$/, "") ||
+    (first[4] && first[4] !== later[4])
+  )
+    return false;
+
+  const parameters = [first, later].map((parts) => {
+    const groups = Object.create(null);
+    for (const param of (parts[3] || "").split("&").filter((p) => p.length > 0)) {
+      const key = param.split("=", 1)[0];
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(param);
+    }
+    return groups;
+  });
+  const before = parameters[0];
+  const after = parameters[1];
+  if (before.pwd || !after.pwd || after.pwd.length !== 1 || !/^pwd=.+$/.test(after.pwd[0]))
+    return false;
+  return Object.keys(before).every(
+    (key) => after[key] && before[key].sort().join("&") === after[key].sort().join("&"),
+  );
+}
+
+function findLink(ev, keywords) {
+  const urls = invitationUrls(ev);
+  let fallback = "";
+  let meeting = "";
+  for (const u of urls) {
+    const url = normalizeInvitationUrl(u);
+    if (!url) continue;
+    if (!fallback) fallback = url;
+    if (keywords.some((k) => isMeetingUrl(url, k))) {
+      if (!meeting || richerZoomUrl(meeting, url)) meeting = url;
+    }
+  }
+  return { url: meeting || fallback, meeting: meeting !== "" };
 }
 
 function normalizeColor(c) {

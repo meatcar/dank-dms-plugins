@@ -43,9 +43,26 @@ The built-in meeting keywords require a matching provider hostname and a join pa
 Provider homepages, Zoom recordings, support articles, and Teams channel links do
 not count as calls. Ordinary event links remain clickable.
 
-Custom meeting keywords still match URL fragments. Use a specific hostname and
+Google redirects at `google.com/url` and `www.google.com/url`, using `q` or `url`,
+and Outlook SafeLinks at `safelinks.protection.outlook.com` or its subdomains, using
+`url`, are unwrapped locally. No redirect requests are sent. Encoded passcodes and
+destination fragments are preserved. HTML attribute ampersands are decoded once;
+plain URL text is not treated as HTML.
+
+The first recognized meeting wins, in URL, location, then description order.
+A later Zoom link can supply a password only for the same host and join path,
+without losing or conflicting with existing parameters or a fragment. The intact
+link is selected; URL pieces are never merged. Links to other rooms and conflicting
+passwords do not override the first meeting.
+
+Invitation scans read up to 65,536 characters per field and 128 URL candidates per
+event. URLs over 8,192 characters, candidates cut by the field limit, malformed
+wrapper targets, and links with more than three wrapper layers are skipped.
+
+Custom meeting keywords still match case-sensitive URL fragments. Use a specific hostname and
 room path to avoid false positives. Remove a provider from the keywords to disable
-its detection, or clear the setting to disable all call detection.
+its detection, or clear the setting to disable all call detection. Normalization
+and ordinary-link opening still work with detection disabled.
 
 Notification Join actions recheck the latest loaded calendar data and meeting
 keywords. Cancelled, rescheduled, ended, or no-longer-callable events do not open;
