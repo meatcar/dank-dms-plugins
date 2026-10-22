@@ -102,6 +102,75 @@ function agendaForDay(events, now) {
   return out;
 }
 
+function upcomingEvents(events, now, settings) {
+  const nowMs = now.getTime();
+  const horizon = nowMs + (settings.lookaheadHours ?? 12) * 3600000;
+  const titles = parseKeywords(settings.hiddenDuplicateTitles).map((s) => s.toLowerCase());
+  const urls = parseKeywords(settings.hiddenDuplicateUrlKeywords).map((s) => s.toLowerCase());
+  const matches = (ev) =>
+    titles.includes(
+      String(ev.title || "")
+        .trim()
+        .toLowerCase(),
+    ) ||
+    urls.some((s) =>
+      String(ev.url || "")
+        .toLowerCase()
+        .includes(s),
+    );
+  const seen = new Set();
+  const candidates = events.filter((ev) => {
+    if (ev.allDay || ev.isMultiDay || ev.end.getTime() <= nowMs || ev.start.getTime() > horizon)
+      return false;
+    const key = occurrenceKey(ev);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const represented = new Set(
+    candidates
+      .filter((ev) => !matches(ev))
+      .map((ev) => ev.start.getTime() + "_" + ev.end.getTime()),
+  );
+  const visible = candidates
+    .filter((ev) => !matches(ev) || !represented.has(ev.start.getTime() + "_" + ev.end.getTime()))
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
+  const next = visible.find((ev) => ev.start.getTime() > nowMs);
+  const clusterEnd = next ? next.start.getTime() + (settings.clusterMinutes ?? 15) * 60000 : nowMs;
+  return visible.filter((ev) => ev.start.getTime() <= clusterEnd);
+}
+
+function countdownParts(ev, now) {
+  const minutes = Math.round((ev.start.getTime() - now.getTime()) / 60000);
+  if (minutes === 0) return ["now"];
+  const absolute = Math.abs(minutes);
+  if (absolute < 60) return [absolute + "m"];
+  const parts = [Math.floor(absolute / 60) + "h"];
+  if (absolute % 60) parts.push((absolute % 60) + "m");
+  return parts;
+}
+
+function relativeLabel(ev, now, showAgo, style) {
+  const parts = countdownParts(ev, now);
+  if (parts[0] === "now") return "now";
+  const expanded = style === "long" || style === "short";
+  const label = expanded
+    ? parts
+        .map((part) => {
+          const value = parseInt(part, 10);
+          const unit = part.endsWith("h") ? "hour" : "minute";
+          return (
+            value +
+            " " +
+            (style === "short" ? (unit === "hour" ? "hr" : "min") : unit + (value === 1 ? "" : "s"))
+          );
+        })
+        .join(" ")
+    : parts.join(" ");
+  if (ev.start.getTime() > now.getTime()) return (expanded ? "in " : "") + label;
+  return label + (showAgo ? " ago" : "");
+}
+
 function occurrenceKey(ev) {
   return JSON.stringify([
     ev.id === undefined || ev.id === null ? ev.title : ev.id,

@@ -115,3 +115,80 @@ test("notification Join resolves current occurrence data instead of the dispatch
     assert.equal(agenda.reminderJoinUrl([{ ...updated, ...change }], key, now, keywords), "");
   }
 });
+
+test("upcoming view keeps ongoing events and the next cluster across midnight", () => {
+  const now = new Date("2026-10-21T23:50:00Z");
+  const event = (id, start, end, extra = {}) => ({
+    id,
+    title: id,
+    start: new Date(start),
+    end: new Date(end),
+    ...extra,
+  });
+  const ongoing = event("ongoing", "2026-10-21T23:35:00Z", "2026-10-22T00:20:00Z");
+  const next = event("next", "2026-10-21T23:59:00Z", "2026-10-22T00:30:00Z");
+  const events = [
+    event("outside cluster", "2026-10-22T00:15:00Z", "2026-10-22T00:45:00Z"),
+    event("cluster edge", "2026-10-22T00:14:00Z", "2026-10-22T00:44:00Z"),
+    event("ended", "2026-10-21T23:00:00Z", now),
+    event("all day", "2026-10-21T00:00:00Z", "2026-10-22T00:00:00Z", { allDay: true }),
+    { ...next, id: "busy", title: "Busy" },
+    next,
+    ongoing,
+    ongoing,
+  ];
+  const result = agenda.upcomingEvents(events, now, {
+    lookaheadHours: 1,
+    clusterMinutes: 15,
+    hiddenDuplicateTitles: "busy",
+  });
+  assert.deepEqual(
+    Array.from(result, (ev) => ev.id),
+    ["ongoing", "next", "cluster edge"],
+  );
+});
+
+test("upcoming lookahead is inclusive and duplicate rules do not hide sole events", () => {
+  const now = new Date("2026-10-21T12:00:00Z");
+  const event = {
+    id: "busy",
+    title: "Busy",
+    url: "https://notion.so/calendar",
+    start: new Date("2026-10-21T13:00:00Z"),
+    end: new Date("2026-10-21T14:00:00Z"),
+  };
+  const settings = { lookaheadHours: 1, hiddenDuplicateUrlKeywords: "notion.so" };
+  assert.equal(agenda.upcomingEvents([event], now, settings).length, 1);
+  assert.equal(
+    agenda.upcomingEvents([{ ...event, start: new Date("2026-10-21T13:00:01Z") }], now, settings)
+      .length,
+    0,
+  );
+  assert.equal(agenda.upcomingEvents([], now, settings).length, 0);
+  const actual = { ...event, id: "actual", url: "https://meet.google.com/abc-defg-hij" };
+  assert.deepEqual(
+    Array.from(agenda.upcomingEvents([event, actual], now, settings), (ev) => ev.id),
+    ["actual"],
+  );
+});
+
+test("countdowns retain minute precision and optionally mark ongoing events", () => {
+  const now = new Date("2026-10-21T12:00:00Z");
+  const ev = { start: new Date("2026-10-21T13:02:00Z") };
+  assert.deepEqual(Array.from(agenda.countdownParts(ev, now)), ["1h", "2m"]);
+  assert.equal(agenda.relativeLabel(ev, now, true, "long"), "in 1 hour 2 minutes");
+  assert.equal(agenda.relativeLabel(ev, now, true, "short"), "in 1 hr 2 min");
+  ev.start = new Date("2026-10-21T12:15:00Z");
+  assert.equal(agenda.relativeLabel(ev, now, true, "long"), "in 15 minutes");
+  assert.equal(agenda.relativeLabel(ev, now, true, "short"), "in 15 min");
+  ev.start = new Date("2026-10-21T12:01:00Z");
+  assert.equal(agenda.relativeLabel(ev, now, true, "long"), "in 1 minute");
+  ev.start = new Date("2026-10-21T10:59:00Z");
+  assert.equal(agenda.relativeLabel(ev, now, true), "1h 1m ago");
+  assert.equal(agenda.relativeLabel(ev, now, false), "1h 1m");
+  assert.equal(agenda.relativeLabel(ev, now, true, "long"), "1 hour 1 minute ago");
+  assert.equal(agenda.relativeLabel(ev, now, false, "long"), "1 hour 1 minute");
+  ev.start = now;
+  assert.equal(agenda.relativeLabel(ev, now, true), "now");
+  assert.equal(agenda.relativeLabel(ev, now, true, "long"), "now");
+});

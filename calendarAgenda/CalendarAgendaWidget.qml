@@ -1,9 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import qs.Common
 import qs.Modules.Plugins
-import qs.Services
 import qs.DCommon.Widgets
 import "agenda.js" as Agenda
 
@@ -13,108 +11,27 @@ PluginComponent {
     property string variantId: ""
     property var variantData: null
 
-    readonly property int lookaheadHours: cfg("lookaheadHours", 12)
-    readonly property int clusterMinutes: cfg("clusterMinutes", 15)
     readonly property int maxSectionPx: cfg("maxTitlePx", 180)
     readonly property bool showAgo: cfg("showAgo", true)
     readonly property bool countdownOnly: cfg("countdownOnly", false)
-    readonly property string meetingKeywords: cfg("meetingKeywords", Agenda.DEFAULT_KEYWORDS)
-    readonly property var keywordList: Agenda.parseKeywords(meetingKeywords)
-    readonly property string browserCommand: cfg("browserCommand", "xdg-open")
-    readonly property string hiddenDuplicateTitles: cfg("hiddenDuplicateTitles", "")
-    readonly property string hiddenDuplicateUrlKeywords: cfg("hiddenDuplicateUrlKeywords", "")
+    readonly property var shownEvents: agendaEvents.upcoming
+    readonly property bool idleHidden: cfg("hideWhenIdle", false) && shownEvents.length === 0
+    readonly property bool inDock: surfaceContext?.kind === "dock"
+    property string panelView: cfg("defaultView", "agenda")
 
     readonly property int countdownPx: Math.round(Theme.barTextSize(barThickness, barConfig?.fontScale, barConfig?.maximizeWidgetText) * 0.85)
 
-    property var shownEvents: []
-    property var agendaDays: []
-    property var colorById: ({})
-    property bool _recomputeQueued: false
-
-    onPluginDataChanged: scheduleRecompute()
-    onVariantDataChanged: scheduleRecompute()
-    onLookaheadHoursChanged: scheduleRecompute()
-    onClusterMinutesChanged: scheduleRecompute()
-    onHiddenDuplicateTitlesChanged: scheduleRecompute()
-    onHiddenDuplicateUrlKeywordsChanged: scheduleRecompute()
-    onPluginServiceChanged: syncColors()
-    Component.onCompleted: syncColors()
-
-    function scheduleRecompute() {
-        if (_recomputeQueued)
-            return;
-        _recomputeQueued = true;
-        Qt.callLater(() => {
-            _recomputeQueued = false;
-            recompute();
-        });
-    }
-
-    function syncColors() {
-        colorById = pluginService ? pluginService.getGlobalVar(pluginId, "colorById", {}) : {};
-        scheduleRecompute();
-    }
+    onIdleHiddenChanged: setVisibilityOverride(!idleHidden)
+    Component.onCompleted: setVisibilityOverride(!idleHidden)
 
     function cfg(key, dflt) {
-        if (variantData && variantData[key] !== undefined)
-            return variantData[key];
-        const p = pluginData[key];
-        return p !== undefined ? p : dflt;
+        return agendaEvents.setting(key, dflt);
     }
 
-    function openLink(url) {
-        if (url)
-            Quickshell.execDetached(Agenda.browserArgs(browserCommand, url));
-    }
-
-    function linkInfo(ev) {
-        return Agenda.findLink(ev, keywordList);
-    }
-
-    function withoutHiddenDuplicates(events, titles, urlKeywords) {
-        const normalizedTitles = titles.map(value => String(value).trim().toLowerCase());
-        const normalizedUrlKeywords = urlKeywords.map(value => String(value).trim().toLowerCase());
-        const matches = ev => {
-            const title = String(ev.title || "").trim().toLowerCase();
-            if (normalizedTitles.includes(title))
-                return true;
-            const url = String(ev.url || "").toLowerCase();
-            return normalizedUrlKeywords.some(value => url.includes(value));
-        };
-
-        const representedIntervals = {};
-        for (const ev of events) {
-            if (!matches(ev))
-                representedIntervals[ev.start.getTime() + "_" + ev.end.getTime()] = true;
-        }
-        return events.filter(ev => !matches(ev) || !representedIntervals[ev.start.getTime() + "_" + ev.end.getTime()]);
-    }
-
-    function countdownParts(ev, now) {
-        const mins = Math.round((ev.start.getTime() - now.getTime()) / 60000);
-        if (mins === 0)
-            return ["now"];
-
-        const absoluteMinutes = Math.abs(mins);
-        if (absoluteMinutes < 60)
-            return [absoluteMinutes + "m"];
-
-        const parts = [Math.floor(absoluteMinutes / 60) + "h"];
-        const remainingMinutes = absoluteMinutes % 60;
-        if (remainingMinutes > 0)
-            parts.push(remainingMinutes + "m");
-        return parts;
-    }
-
-    function relLabel(ev, now) {
-        const cd = countdownParts(ev, now).join(" ");
-        if (cd !== "now" && showAgo && isOngoing(ev, now))
-            return cd + " ago";
-        return cd;
-    }
-
-    function isOngoing(ev, now) {
-        return ev.start.getTime() <= now.getTime();
+    function openAgenda() {
+        panelView = "agenda";
+        if (!interactionActive)
+            triggerPopout();
     }
 
     function chipColor(ongoing, hovered) {
@@ -122,67 +39,9 @@ PluginComponent {
         return hovered ? Theme.withAlpha(base, 0.85) : base;
     }
 
-    function recompute() {
-        const now = clock.date ?? new Date();
-        const horizon = new Date(now.getTime() + lookaheadHours * 3600000);
-        const all = [];
-        for (const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()); day <= horizon; day.setDate(day.getDate() + 1)) {
-            for (const ev of CalendarService.getEventsForDate(day)) {
-                if (ev.allDay || ev.isMultiDay)
-                    continue;
-                if (ev.end.getTime() <= now.getTime() || ev.start.getTime() > horizon.getTime())
-                    continue;
-                all.push(ev);
-            }
-        }
-        const visible = withoutHiddenDuplicates(all, Agenda.parseKeywords(hiddenDuplicateTitles), Agenda.parseKeywords(hiddenDuplicateUrlKeywords));
-        visible.sort((a, b) => a.start.getTime() - b.start.getTime());
-        const list = visible.filter(ev => isOngoing(ev, now));
-        const upcoming = visible.filter(ev => !isOngoing(ev, now));
-        if (upcoming.length > 0) {
-            const first = upcoming[0].start.getTime();
-            for (const ev of upcoming) {
-                if (ev.start.getTime() - first <= clusterMinutes * 60000)
-                    list.push(ev);
-            }
-        }
-        shownEvents = list.map(ev => Object.assign({}, ev, {
-                link: linkInfo(ev).url
-            }));
-
-        const days = [];
-        for (let off = 0; off < 2; off++) {
-            const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off);
-            const evs = Agenda.agendaForDay(CalendarService.getEventsForDate(day), now);
-            days.push({
-                label: off === 0 ? "Today" : "Tomorrow",
-                events: evs.map(ev => {
-                    const info = linkInfo(ev);
-                    return Object.assign({}, ev, {
-                        link: info.url,
-                        meeting: info.meeting,
-                        time: Agenda.timeLabel(ev, SettingsData.use24HourClock),
-                        calColor: colorById[ev.id] || ""
-                    });
-                })
-            });
-        }
-        agendaDays = days;
-    }
-
-    SystemClock {
-        id: clock
-
-        precision: SystemClock.Minutes
-        onDateChanged: root.scheduleRecompute()
-    }
-
-    Connections {
-        target: CalendarService
-
-        function onEventsByDateChanged() {
-            root.scheduleRecompute();
-        }
+    AgendaEvents {
+        id: agendaEvents
+        config: Object.assign({}, root.pluginData, root.variantData || {})
     }
 
     Connections {
@@ -192,132 +51,41 @@ PluginComponent {
             if (changedPluginId === root.pluginId && root.variantId)
                 root.variantData = root.pluginService.getPluginVariantData(root.pluginId, root.variantId);
         }
+    }
 
-        function onGlobalVarChanged(changedPluginId, varName) {
-            if (changedPluginId === root.pluginId && varName === "colorById")
-                root.syncColors();
+    pillRightClickAction: () => openAgenda()
+    ccWidgetIcon: "calendar_month"
+    ccWidgetPrimaryText: "Calendar Agenda"
+    ccWidgetSecondaryText: shownEvents.length ? shownEvents[0].title : "No upcoming events"
+    ccWidgetIsActive: shownEvents.length > 0
+    ccWidgetIsToggle: false
+    ccDetailHeight: 420
+    ccDetailContent: Component {
+        AgendaPanel {
+            anchors.fill: parent
+            showTitle: false
+            events: agendaEvents
+            view: root.panelView
+            onViewSelected: view => root.panelView = view
         }
     }
 
-    popoutWidth: 360
+    popoutWidth: 400
     popoutContent: Component {
         PopoutComponent {
-            headerText: "Agenda"
-            showCloseButton: true
-
-            Repeater {
-                model: root.agendaDays
-
-                Column {
-                    id: dayCol
-
-                    readonly property var day: modelData
-
-                    required property var modelData
-
-                    width: parent.width
-                    spacing: Theme.spacingXS
-                    bottomPadding: Theme.spacingS
-
-                    StyledText {
-                        leftPadding: Theme.spacingS
-                        text: dayCol.day.label
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Font.Medium
-                        color: Theme.surfaceVariantText
-                    }
-
-                    StyledText {
-                        visible: dayCol.day.events.length === 0
-                        leftPadding: Theme.spacingS
-                        text: "No events"
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceVariantText
-                        opacity: 0.7
-                    }
-
-                    Repeater {
-                        model: dayCol.day.events
-
-                        Rectangle {
-                            id: agendaRow
-
-                            required property var modelData
-                            readonly property bool clickable: modelData.link !== ""
-
-                            width: parent.width
-                            height: rowTitle.implicitHeight + Theme.spacingS * 2
-                            radius: Theme.cornerRadius
-                            color: agendaArea.containsMouse ? Theme.withAlpha(Theme.primary, 0.12) : "transparent"
-
-                            Row {
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: Theme.spacingS
-                                spacing: Theme.spacingS
-
-                                StyledText {
-                                    id: rowTime
-
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 96
-                                    text: agendaRow.modelData.time
-                                    font.pixelSize: Theme.fontSizeSmall
-                                    color: Theme.surfaceVariantText
-                                }
-
-                                Rectangle {
-                                    id: rowDot
-
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 8
-                                    height: 8
-                                    radius: 4
-                                    color: agendaRow.modelData.calColor !== "" ? agendaRow.modelData.calColor : Theme.withAlpha(Theme.surfaceVariantText, 0.4)
-                                }
-
-                                StyledText {
-                                    id: rowTitle
-
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: agendaRow.width - rowTime.width - rowDot.width - (rowLink.visible ? rowLink.width + Theme.spacingS : 0) - Theme.spacingS * 4
-                                    text: agendaRow.modelData.title
-                                    wrapMode: Text.NoWrap
-                                    maximumLineCount: 1
-                                    elide: Text.ElideRight
-                                    font.pixelSize: Theme.fontSizeMedium
-                                    color: Theme.surfaceText
-                                }
-
-                                DIcon {
-                                    id: rowLink
-
-                                    visible: agendaRow.clickable
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    name: agendaRow.modelData.meeting ? "videocam" : "open_in_new"
-                                    size: Theme.fontSizeMedium + 2
-                                    color: agendaRow.modelData.meeting ? Theme.primary : Theme.surfaceVariantText
-                                }
-                            }
-
-                            MouseArea {
-                                id: agendaArea
-
-                                anchors.fill: parent
-                                enabled: agendaRow.clickable
-                                hoverEnabled: agendaRow.clickable
-                                cursorShape: agendaRow.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: root.openLink(agendaRow.modelData.link)
-                            }
-                        }
-                    }
-                }
+            AgendaPanel {
+                width: parent.width
+                height: implicitHeight
+                events: agendaEvents
+                view: root.panelView
+                onViewSelected: view => root.panelView = view
             }
         }
     }
 
     horizontalBarPill: Component {
         Item {
-            implicitWidth: Math.min(hLayout.implicitWidth, root.maxSectionPx)
+            implicitWidth: Math.min(hLayout.implicitWidth, root.inDock ? Math.max(root.maxSectionPx, 520) : root.maxSectionPx)
             implicitHeight: hLayout.implicitHeight
 
             RowLayout {
@@ -342,50 +110,73 @@ PluginComponent {
                         id: hChip
 
                         required property var modelData
-                        readonly property bool ongoing: root.isOngoing(modelData, clock.date)
+                        readonly property bool ongoing: modelData.start <= agendaEvents.now
                         readonly property bool clickable: modelData.link !== ""
                         readonly property color fg: Theme.onPrimary
+                        readonly property real innerWidth: Math.max(0, width - Theme.spacingS * 2)
+                        readonly property real titleRoom: root.inDock ? innerWidth : Math.max(0, innerWidth - hCountdown.width - Theme.spacingXS)
+                        readonly property bool titleFits: shownTitle.elidedText !== "…"
 
                         Layout.alignment: Qt.AlignVCenter
                         Layout.fillWidth: true
                         Layout.minimumWidth: Math.min(implicitWidth, Math.max(0, (hLayout.width - root.iconSize - hLayout.spacing * root.shownEvents.length) / root.shownEvents.length))
                         Layout.maximumWidth: implicitWidth
-                        implicitWidth: hCountdown.implicitWidth + (hTitle.visible ? hTitle.implicitWidth + Theme.spacingXS : 0) + Theme.spacingS * 2
+                        implicitWidth: (root.inDock ? Math.max(Math.ceil(longCountdown.advanceWidth), hTitle.visible ? Math.ceil(hTitle.implicitWidth) : 0) : hCountdown.implicitWidth + (hTitle.visible ? hTitle.implicitWidth + Theme.spacingXS : 0)) + Theme.spacingS * 2
                         implicitHeight: Math.min(hRow.implicitHeight + Theme.spacingXS * 2, root.widgetThickness - 2)
                         radius: Theme.cornerRadius
                         color: root.chipColor(ongoing, clickable && hArea.containsMouse)
 
-                        Row {
+                        Grid {
                             id: hRow
 
                             anchors.centerIn: parent
-                            width: Math.max(0, parent.width - Theme.spacingS * 2)
-                            spacing: Theme.spacingXS
+                            columns: root.inDock ? 1 : 2
+                            columnSpacing: hChip.titleFits ? Theme.spacingXS : 0
+                            rowSpacing: 2
 
                             StyledText {
                                 id: hCountdown
 
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(implicitWidth, hRow.width)
-                                text: root.relLabel(hChip.modelData, clock.date)
+                                width: root.inDock ? hChip.innerWidth : Math.min(implicitWidth, hChip.innerWidth)
+                                text: root.inDock && longCountdown.advanceWidth <= hChip.innerWidth ? longCountdown.text : (root.inDock && shortCountdown.advanceWidth <= hChip.innerWidth ? shortCountdown.text : agendaEvents.relativeLabel(hChip.modelData))
                                 wrapMode: Text.NoWrap
                                 elide: Text.ElideRight
                                 font.pixelSize: Theme.fontSizeSmall
                                 color: hChip.fg
+
+                                TextMetrics {
+                                    id: longCountdown
+                                    font: hCountdown.font
+                                    text: agendaEvents.relativeLabel(hChip.modelData, "long")
+                                }
+
+                                TextMetrics {
+                                    id: shortCountdown
+                                    font: hCountdown.font
+                                    text: agendaEvents.relativeLabel(hChip.modelData, "short")
+                                }
                             }
 
                             StyledText {
                                 id: hTitle
 
                                 visible: !root.countdownOnly
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.max(0, hRow.width - hCountdown.width - hRow.spacing)
+                                opacity: hChip.titleFits ? 1 : 0
+                                width: hChip.titleFits ? hChip.titleRoom : 0
                                 wrapMode: Text.NoWrap
                                 maximumLineCount: 1
                                 elide: Text.ElideRight
                                 text: hChip.modelData.title
-                                font.pixelSize: Theme.fontSizeSmall
+                                font.pixelSize: root.inDock ? Theme.fontSizeMedium : Theme.fontSizeSmall
                                 color: hChip.fg
+
+                                TextMetrics {
+                                    id: shownTitle
+                                    font: hTitle.font
+                                    text: hTitle.text
+                                    elide: Text.ElideRight
+                                    elideWidth: hChip.titleRoom
+                                }
                             }
                         }
 
@@ -393,9 +184,17 @@ PluginComponent {
                             id: hArea
 
                             anchors.fill: parent
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
                             hoverEnabled: hChip.clickable
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: hChip.clickable ? root.openLink(hChip.modelData.link) : root.triggerPopout()
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.RightButton)
+                                    root.openAgenda();
+                                else if (hChip.clickable)
+                                    agendaEvents.openLink(hChip.modelData.link);
+                                else
+                                    root.triggerPopout();
+                            }
                         }
                     }
                 }
@@ -430,10 +229,10 @@ PluginComponent {
                         id: vChip
 
                         required property var modelData
-                        readonly property bool ongoing: root.isOngoing(modelData, clock.date)
+                        readonly property bool ongoing: modelData.start <= agendaEvents.now
                         readonly property bool clickable: modelData.link !== ""
                         readonly property color fg: Theme.onPrimary
-                        readonly property var cdParts: root.countdownParts(modelData, clock.date)
+                        readonly property var cdParts: Agenda.countdownParts(modelData, agendaEvents.now)
 
                         Layout.alignment: Qt.AlignHCenter
                         Layout.fillHeight: true
@@ -512,9 +311,17 @@ PluginComponent {
                             id: vArea
 
                             anchors.fill: parent
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
                             hoverEnabled: vChip.clickable
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: vChip.clickable ? root.openLink(vChip.modelData.link) : root.triggerPopout()
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.RightButton)
+                                    root.openAgenda();
+                                else if (vChip.clickable)
+                                    agendaEvents.openLink(vChip.modelData.link);
+                                else
+                                    root.triggerPopout();
+                            }
                         }
                     }
                 }

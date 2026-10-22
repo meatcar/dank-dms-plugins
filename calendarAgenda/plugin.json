@@ -1,17 +1,25 @@
 {
   "id": "calendarAgenda",
   "name": "Calendar Agenda",
-  "description": "Upcoming khal events with countdown chips, a two-day agenda, meeting launcher commands, and critical call reminders",
-  "version": "0.15.0",
+  "description": "Upcoming khal events and a two-day agenda for bars, docks, desktop, Dash, and Control Center, with meeting links and call reminders",
+  "version": "0.16.0",
   "license": "MIT",
   "author": "meatcar",
   "icon": "calendar_month",
   "type": "composite",
-  "capabilities": ["dankbar-widget", "launcher", "daemon"],
+  "capabilities": ["dankbar-widget", "desktop-widget", "launcher", "daemon"],
   "components": {
     "widget": "./CalendarAgendaWidget.qml",
+    "desktop": "./CalendarAgendaDesktop.qml",
+    "dash": "./CalendarAgendaDash.qml",
+    "dashCard": "./CalendarAgendaCard.qml",
     "launcher": "./CalendarAgendaLauncher.qml",
     "daemon": "./CalendarAgendaDaemon.qml"
+  },
+  "dash": {
+    "title": "Agenda",
+    "icon": "calendar_month",
+    "card": { "w": 2, "h": 3, "minW": 2, "minH": 2 }
   },
   "settings": "./CalendarAgendaSettings.qml",
   "trigger": ":a",

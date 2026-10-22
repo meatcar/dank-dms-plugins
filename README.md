@@ -12,6 +12,29 @@ as a monorepo entry (`repo` + `path`).
 - [helloWorld](./helloWorld): smoke test, a greeting in the bar
 - [puck](./puck): talk to Amp's Puck from the bar, launcher (`:puck`), dash, and desktop
 - [amp](./amp): fuzzy-pick Amp threads and Puck conversations from the launcher (`:amp`)
+- [calendarAgenda](./calendarAgenda): khal calendar events, meeting links, and call reminders
+
+### Calendar Agenda widgets
+
+Add Calendar Agenda to a bar or dock for compact countdown chips. Left-click an
+event to open its link. Right-click anywhere on the widget, including an event
+chip, to open the two-day Agenda. The panel has Upcoming and Agenda tabs.
+Horizontal docks stack countdowns above titles and allow longer titles than bars.
+When space permits, countdowns read "in 15 minutes" or "15 minutes ago". They
+shorten to "in 15 min" and then "15m" as the available width decreases. Compact
+bars keep the terse countdown.
+
+The same panel is also available as a desktop widget, a Dash tab and overview
+card, and a Control Center tile with an expandable detail panel. Add each through
+its context's widget picker. All contexts share the existing calendar service and
+daemon, so adding widgets does not start more khal pollers.
+
+Plugin settings include a default panel view and an opt-in **Hide when idle**
+setting. Idle means no ongoing or upcoming timed events within **Lookahead**.
+The whole bar or dock widget collapses, without leaving an empty icon pill.
+Desktop, Dash, and Control Center remain accessible. Bar and dock variants can
+override idle hiding and the existing compact-display settings independently.
+Duplicate-title and URL filters affect Upcoming, not the full Agenda.
 
 ### Calendar Agenda call detection
 
@@ -36,8 +59,7 @@ Run the classification and reminder regression tests with
 Plugins use the `D*` widgets from `qs.DCommon.Widgets`. Development scripts target
 `${XDG_CONFIG_HOME:-~/.config}/dms`; state and cache also live under `dms` in their
 respective XDG directories. The shell handles settings migration. Calendar Agenda
-keeps its per-bar variants and existing bar, popout, launcher, and daemon interfaces;
-it does not add a Dash tab or overview card.
+keeps its existing per-bar variants, launcher commands, and daemon reminders.
 
 ```sh
 sandbox [pluginDir...]                   # throwaway DMS in nested niri, inside bubblewrap

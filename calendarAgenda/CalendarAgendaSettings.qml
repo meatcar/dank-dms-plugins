@@ -20,6 +20,7 @@ PluginSettings {
         sectionSlider.value = v.maxTitlePx || 180;
         countdownOnlyToggle.checked = v.countdownOnly === true;
         showAgoToggle.checked = v.showAgo !== false;
+        hideIdleToggle.checked = v.hideWhenIdle ?? loadValue("hideWhenIdle", false);
     }
 
     function clearForm() {
@@ -30,6 +31,7 @@ PluginSettings {
         sectionSlider.value = 180;
         countdownOnlyToggle.checked = false;
         showAgoToggle.checked = true;
+        hideIdleToggle.checked = loadValue("hideWhenIdle", false);
     }
 
     StyledText {
@@ -62,8 +64,8 @@ PluginSettings {
 
     SliderSetting {
         settingKey: "maxTitlePx"
-        label: "Max section length"
-        description: "Limit the whole agenda section; event titles share the space. Applies to height on vertical bars."
+        label: "Max bar section length"
+        description: "Event titles share this space. Applies to height on vertical bars. Horizontal docks use a wider, two-line layout."
         defaultValue: 180
         minimum: 60
         maximum: 400
@@ -84,10 +86,34 @@ PluginSettings {
         defaultValue: true
     }
 
+    ToggleSetting {
+        settingKey: "hideWhenIdle"
+        label: "Hide when idle"
+        description: "Hide the entire bar or dock widget when there are no ongoing or upcoming timed events within Lookahead. Agenda stays available in other contexts."
+        defaultValue: false
+    }
+
+    SelectionSetting {
+        settingKey: "defaultView"
+        label: "Default panel view"
+        description: "Choose the initial view for panels and cards. Right-click always opens Agenda."
+        defaultValue: "agenda"
+        options: [
+            {
+                label: "Agenda",
+                value: "agenda"
+            },
+            {
+                label: "Upcoming",
+                value: "upcoming"
+            }
+        ]
+    }
+
     StringSetting {
         settingKey: "hiddenDuplicateTitles"
         label: "Hidden duplicate titles"
-        description: "Comma-separated exact titles; hide matching bar chips when another event has the same start and end"
+        description: "Comma-separated exact titles; hide matching upcoming events when another event has the same start and end. Agenda remains unfiltered."
         defaultValue: ""
         placeholder: "Busy"
     }
@@ -95,7 +121,7 @@ PluginSettings {
     StringSetting {
         settingKey: "hiddenDuplicateUrlKeywords"
         label: "Hidden duplicate URL keywords"
-        description: "Comma-separated URL fragments; hide matching bar chips when another event has the same start and end"
+        description: "Comma-separated URL fragments; hide matching upcoming events when another event has the same start and end. Agenda remains unfiltered."
         defaultValue: ""
         placeholder: "notion.so"
     }
@@ -118,7 +144,7 @@ PluginSettings {
 
     StyledText {
         width: parent.width
-        text: "Per-bar variants"
+        text: "Bar and dock variants"
         font.pixelSize: Theme.fontSizeLarge
         font.weight: Font.Bold
         color: Theme.surfaceText
@@ -126,7 +152,7 @@ PluginSettings {
 
     StyledText {
         width: parent.width
-        text: "Variants override the defaults. After creating one, add \"Calendar Agenda - <name>\" to a bar from Bar Settings → Add Widget to run differently configured instances per monitor."
+        text: "Variants override the defaults. Add \"Calendar Agenda - <name>\" through the bar or dock widget picker for independently configured instances."
         font.pixelSize: Theme.fontSizeSmall
         color: Theme.surfaceVariantText
         wrapMode: Text.WordWrap
@@ -294,6 +320,22 @@ PluginSettings {
                         }
                     }
                 }
+
+                Column {
+                    spacing: Theme.spacingXS
+
+                    StyledText {
+                        text: "Hide when idle"
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceVariantText
+                    }
+
+                    DToggle {
+                        id: hideIdleToggle
+                        checked: root.loadValue("hideWhenIdle", false)
+                        onToggled: isChecked => checked = isChecked
+                    }
+                }
             }
 
             DButton {
@@ -309,7 +351,8 @@ PluginSettings {
                         clusterMinutes: clusterSlider.value,
                         maxTitlePx: sectionSlider.value,
                         countdownOnly: countdownOnlyToggle.checked,
-                        showAgo: showAgoToggle.checked
+                        showAgo: showAgoToggle.checked,
+                        hideWhenIdle: hideIdleToggle.checked
                     };
                     if (root.editingVariantId) {
                         cfg.name = nameField.text;
@@ -391,6 +434,8 @@ PluginSettings {
                                         parts.push("countdown only");
                                     if (variantRow.model.showAgo === false)
                                         parts.push("no ago");
+                                    if (variantRow.model.hideWhenIdle === true)
+                                        parts.push("hide idle");
                                     return parts.join(" · ");
                                 }
                                 font.pixelSize: Theme.fontSizeSmall
