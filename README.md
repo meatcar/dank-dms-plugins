@@ -9,6 +9,7 @@ as a monorepo entry (`repo` + `path`).
 ## Plugins
 
 - [helloWorld](./helloWorld): smoke test, a greeting in the bar
+- [puck](./puck): talk to Amp's Puck from the bar, launcher (`:puck`), dash, and desktop
 
 ## Development
 

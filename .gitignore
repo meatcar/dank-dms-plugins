@@ -2,6 +2,9 @@
 .direnv
 results/
 
+# python
+__pycache__/
+
 # ai
 .codex/
 .claude/
