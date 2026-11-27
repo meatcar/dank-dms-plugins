@@ -10,6 +10,7 @@ as a monorepo entry (`repo` + `path`).
 
 - [helloWorld](./helloWorld): smoke test, a greeting in the bar
 - [puck](./puck): talk to Amp's Puck from the bar, launcher (`:puck`), dash, and desktop
+- [amp](./amp): fuzzy-pick Amp threads and Puck conversations from the launcher (`:amp`)
 
 ## Development
 
