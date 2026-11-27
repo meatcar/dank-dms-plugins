@@ -1,6 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:best-practices"],
+  "extends": [
+    "config:best-practices",
+    "local>meatcar/dank-dms-plugins//.agents/sandbox/renovate.jsonc"
+  ],
   "vulnerabilityAlerts": {
     "enabled": true
   },

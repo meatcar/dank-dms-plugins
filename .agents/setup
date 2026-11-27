@@ -1,39 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-nix_profile=/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
-
-if [[ ! -f "$nix_profile" ]]; then
-  printf 'Installing Determinate Nix...\n'
-  curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix |
-    sh -s -- install --no-confirm
-fi
-
-# The installer cannot update this running process.
-# shellcheck disable=SC1090
-source "$nix_profile"
-
-if ! command -v direnv >/dev/null 2>&1; then
-  printf 'Installing direnv...\n'
-  sudo apt-get update
-  sudo apt-get install -y direnv
-fi
-
-printf 'Warming the pinned Nix development shell...\n'
-direnv allow "$repo_root"
-direnv exec "$repo_root" true
-
-profile_marker='# dank-dms-plugins orb development shell'
-if ! grep -Fqx "$profile_marker" "$HOME/.bash_profile" 2>/dev/null; then
-  cat >>"$HOME/.bash_profile" <<EOF
-
-$profile_marker
-if [[ -z "\${DANK_DMS_PLUGINS_DEV_SHELL:-}" && "\${PWD:-}" == "$repo_root" ]]; then
-  export DANK_DMS_PLUGINS_DEV_SHELL=1
-  source "$nix_profile"
-  eval "\$(/nix/var/nix/profiles/default/bin/nix print-dev-env "$repo_root")"
-  export PATH="/nix/var/nix/profiles/default/bin:\$PATH"
-fi
-EOF
-fi
+cd "$(dirname "$0")/.."
+bash .agents/sandbox/run.sh setup 2>&1 | while IFS= read -r line; do
+  printf '[%4ds] %s\n' "$SECONDS" "$line"
+done

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-printf 'No services or authentication to restore.\n'
+cd "$(dirname "$0")/.."
+exec bash .agents/sandbox/run.sh resume

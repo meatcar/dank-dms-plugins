@@ -17,6 +17,8 @@
         settings.global.excludes = [
           ".direnv/**"
           "flake.lock"
+          # NOTE: vendored from github:meatcar/nix-templates#sandbox; keep byte-identical
+          ".agents/sandbox/**"
         ];
       };
       formatter = config.treefmt.build.wrapper;
