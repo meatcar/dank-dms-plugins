@@ -8,7 +8,6 @@ Failures print {"error": "..."} and exit 1.
   puck_bridge.py status                 {"signedIn": bool, ...}
   puck_bridge.py logout
   puck_bridge.py send [--new] TEXT      {"reply": "..."}; TEXT "-" reads stdin
-  puck_bridge.py new                    start a new Puck conversation
 """
 
 import argparse
@@ -319,45 +318,44 @@ class Mcp:
             },
         )
         self.post({"jsonrpc": "2.0", "method": "notifications/initialized"})
-        tools = {t["name"]: t for t in self.rpc("tools/list", {})["tools"]}
-        if "puck" not in tools:
-            raise Fail("the MCP server has no puck tool")
-        self.state["puck_arg"] = message_arg(tools["puck"].get("inputSchema", {}))
         save_state(self.state)
 
-    def ask(self, text):
-        if "puck_arg" not in self.state:
+    def puck(self, action, params):
+        if "session_id" not in self.state:
             self.initialize()
-        return self.call("puck", {self.state["puck_arg"]: text})
-
-    def call(self, name, args):
-        if "puck_arg" not in self.state:
-            self.initialize()
-        result = self.rpc("tools/call", {"name": name, "arguments": args}, TIMEOUT)
-        text = "\n\n".join(
-            c.get("text", "") for c in result.get("content", []) if c.get("type") == "text"
-        ).strip()
-        if result.get("isError"):
-            raise Fail(text or f"{name} failed")
-        return text, result.get("structuredContent")
-
-
-def message_arg(schema):
-    props = schema.get("properties", {})
-    for name in schema.get("required", []) + list(props):
-        if props.get(name, {}).get("type") == "string":
-            return name
-    return "message"
+        args = {"action": action, "params": params}
+        result = self.rpc("tools/call", {"name": "puck", "arguments": args}, TIMEOUT)
+        out = result.get("structuredContent")
+        if result.get("isError") or not out:
+            text = " ".join(c.get("text", "") for c in result.get("content", []))
+            raise Fail(text.strip() or "puck failed")
+        return out
 
 
 def send(text, new):
     state = load_state()
     mcp = Mcp(state)
-    if new:
-        mcp.call("new_puck_conversation", {})
-    reply, structured = mcp.ask(text)
+    params = {"message": text}
+    if new or not state.get("conversation_id"):
+        params["newConversation"] = True
+    else:
+        params["conversationID"] = state["conversation_id"]
+    out = mcp.puck("send", params)
+    deadline = time.monotonic() + TIMEOUT
+    while out["status"] in ("queued", "working"):
+        if time.monotonic() > deadline:
+            raise Fail("Puck is still working; ask again later")
+        time.sleep(3)
+        out = mcp.puck("read_reply", {"replyHandle": out["replyHandle"]})
+    state["conversation_id"] = out["conversationID"]
     save_state(state)
-    emit(reply=reply, structured=structured)
+    if out["status"] == "failed":
+        raise Fail(out.get("error") or "Puck failed")
+    reply = out.get("reply") or ""
+    if out["status"] == "waiting_for_user":
+        q = out.get("question") or {}
+        reply = "\n\n".join(filter(None, [q.get("title"), q.get("message"), out["url"]]))
+    emit(reply=reply, conversation=out["conversationID"], status=out["status"])
 
 
 # --- main ------------------------------------------------------------------
@@ -373,7 +371,6 @@ def main():
     sp = sub.add_parser("send")
     sp.add_argument("--new", action="store_true")
     sp.add_argument("text")
-    sub.add_parser("new")
     args = p.parse_args()
 
     try:
@@ -391,11 +388,6 @@ def main():
             if not text.strip():
                 raise Fail("empty message")
             send(text.strip(), args.new)
-        elif args.cmd == "new":
-            state = load_state()
-            Mcp(state).call("new_puck_conversation", {})
-            save_state(state)
-            emit(newConversation=True)
     except Fail as e:
         emit(error=str(e))
         sys.exit(1)
