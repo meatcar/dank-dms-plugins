@@ -47,7 +47,7 @@ for dir in "${dirs[@]}"; do
     jq --arg id "$id" '
       if (.barConfigs // []) == [] then . else
       .barConfigs[0] |= (
-        if ([.leftWidgets, .centerWidgets, .rightWidgets] | flatten | any(.id == $id))
+        if ([.leftWidgets, .centerWidgets, .rightWidgets] | flatten | any((.id // "") | . == $id or startswith($id + ":")))
         then . else .centerWidgets += [{id: $id, enabled: true}] end)
       end' "$cfg/settings.json" >"$cfg/settings.json.new"
     mv "$cfg/settings.json.new" "$cfg/settings.json"
