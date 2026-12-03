@@ -8,10 +8,17 @@ PluginSettings {
 
     AccountsSetting {}
 
+    StringSetting {
+        settingKey: "apiTokenCommand"
+        label: "Threads API token command"
+        description: "With no accounts above: prints a personal access token so Puck can follow and answer the threads it starts"
+        placeholder: "secret-tool lookup service ampcode.com kind pat"
+    }
+
     ToggleSetting {
         settingKey: "notify"
         label: "Notify on replies"
-        description: "Send a notification when Puck answers a message from the launcher, IPC, or a closed window"
+        description: "Send a notification when Puck answers a message from the launcher, IPC, or a closed window, and when a thread Puck started finishes or needs you"
         defaultValue: true
     }
 
