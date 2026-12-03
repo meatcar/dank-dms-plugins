@@ -2,7 +2,7 @@
   "id": "puck",
   "name": "Puck",
   "description": "Talk to Amp's Puck from the shell: bar chat, launcher, quick-ask overlay, dash tab, and desktop card",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "license": "MIT",
   "author": "meatcar",
   "icon": "smart_toy",

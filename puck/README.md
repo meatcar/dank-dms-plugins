@@ -6,15 +6,58 @@ Amp's MCP server (`https://ampcode.com/mcp`).
 
 ## Surfaces
 
-| Surface      | Open it                                  | Notes                                                    |
-| ------------ | ---------------------------------------- | -------------------------------------------------------- |
-| Bar pill     | click; `dms ipc call widget toggle puck` | chat popout. Right-click: quick ask                      |
-| Launcher     | `:puck your question`                    | the reply arrives as a notification; recent replies copy |
-| Quick ask    | `dms ipc call puck quick`                | Spotlight-style overlay with the last exchange           |
-| Dash tab     | `dms ipc call dash open plugin_puck`     | full chat history                                        |
-| Desktop card | add the Puck desktop widget              | compact chat on the wallpaper                            |
+| Surface      | Open it                                  | Notes                                                         |
+| ------------ | ---------------------------------------- | ------------------------------------------------------------- |
+| Bar pill     | click; `dms ipc call widget toggle puck` | chat popout; count of working threads. Right-click: quick ask |
+| Launcher     | `:puck your question`                    | the reply arrives as a notification; recent replies copy      |
+| Quick ask    | `dms ipc call puck quick`                | Spotlight-style overlay with the last exchange                |
+| Dash tab     | `dms ipc call dash open plugin_puck`     | threads Puck started, then full chat history                  |
+| Desktop card | add the Puck desktop widget              | compact chat on the wallpaper                                 |
 
-Other IPC: `dms ipc call puck ask "text"`, `newChat`, `login`, `status`.
+Other IPC: `dms ipc call puck ask "text"`, `newChat`, `login`, `status`, `threads`,
+`reply 1 "text"`, `steer 1 "text"`.
+
+## Threads Puck starts
+
+When Puck starts a thread, the plugin follows it through Amp's
+[Threads API](https://ampcode.com/news/thread-creation-api). The dash tab lists these threads
+with their state. Click a row to open the thread; the reply button sends it a message, and the
+bolt toggle sends it as a steer. The bar pill shows how many threads are working. When a thread
+finishes, waits for approval, or fails, a notification shows its last assistant message, with
+an action that opens the thread. IPC `reply` and `steer` take the number from `threads` or a
+thread ID.
+
+The API needs a personal access token (Amp Settings → Access Tokens) with the scopes
+`amp.api:threads:write`, `amp.api:threads.meta:read`, and `amp.api:threads.contents:read`.
+Set a command that prints it, for example `op read op://…`, as "Threads API token command" on
+each account, or in the plugin setting of the same name when there are no accounts. The
+token is cached in `~/.local/state/puck-dms/threads.json` (mode 0600) and fetched again on a
+401 or when the command changes.
+
+The plugin follows only threads whose parent is a Puck conversation that this plugin sent
+messages to (the last 20 per account). It polls every 10 s while a thread works, else every
+60 s, and after each message to Puck.
+
+### Threads API limits
+
+Tested live in December 2026:
+
+- Auth: the Sign in with Amp CLI client cannot get `amp.api:*` scopes (`invalid_scope`),
+  device flow and token exchange are refused for it, and the CLI's own key gets 401. A PAT is
+  the only way. The `amp` CLI refuses a PAT as `AMP_API_KEY`, so the Amp plugin's token command
+  cannot be reused.
+- `GET /user/threads` leaves out Puck conversations, but their child threads carry
+  `parentThreadID` set to the conversation. It takes only `limit` (at most 100; more returns 400) and `cursor`; other filters are ignored. No rate-limit headers.
+- `GET /threads/{id}/messages` returns the oldest first, at most 100 per page; page with the
+  returned cursor. Content blocks include thinking, text, tool_use, and tool_result.
+- `POST /threads/{id}/messages` works on orb threads (202 in about 2 s) and returns 404 on a
+  Puck conversation. Unknown body keys return 400. `steer: true` is delivered after the
+  running tool call ends, not during it.
+- `agentState` changes fast: working about 2 s after a POST, idle about 3 s after a short turn.
+- The MCP `puck` tool's structured result has `conversationID`, `url`, `replyHandle`,
+  `status`, and `reply`. A started thread's ID appears only in the reply text, so the plugin
+  finds threads by parent instead.
+- Puck cannot start threads on runners, only orbs.
 
 ## Accounts
 

@@ -10,7 +10,9 @@ PluginComponent {
     readonly property var daemon: PluginService.pluginDaemonInstances[pluginId] ?? null
     readonly property bool multiAccount: (daemon?.accounts.length ?? 0) > 1
     readonly property bool busy: daemon?.busy ?? false
-    readonly property color iconColor: multiAccount ? daemon.accountColor : busy ? Theme.primary : Theme.surfaceText
+    readonly property bool active: busy || !!daemon?.working
+    readonly property string label: busy ? "…" : daemon?.working ? String(daemon.working) : ""
+    readonly property color iconColor: multiAccount ? daemon.accountColor : active ? Theme.primary : Theme.surfaceText
 
     horizontalBarPill: Component {
         Row {
@@ -24,8 +26,8 @@ PluginComponent {
             }
 
             StyledText {
-                visible: root.busy
-                text: "…"
+                visible: root.label !== ""
+                text: root.label
                 font.pixelSize: root.textSize
                 font.weight: Font.Medium
                 color: Theme.primary

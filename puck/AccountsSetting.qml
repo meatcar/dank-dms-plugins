@@ -47,11 +47,13 @@ Column {
             {
                 "name": name,
                 "color": newColor,
-                "tokenCommand": tokenField.text.trim()
+                "tokenCommand": tokenField.text.trim(),
+                "apiTokenCommand": apiTokenField.text.trim()
             }
         ]));
         nameField.text = "";
         tokenField.text = "";
+        apiTokenField.text = "";
         pendingColor = "";
         nameField.forceActiveFocus();
     }
@@ -107,13 +109,14 @@ Column {
 
     StyledText {
         width: parent.width
-        text: "Shared by the Puck and Amp plugins. Click a swatch to change its color. Type an account name or prefix (\"wrk\", \"p\") as the first word in :amp or :puck to filter or send as that account. The token command prints an Amp access token for the thread list; empty uses the CLI's active account"
+        text: "Shared by the Puck and Amp plugins. Click a swatch to change its color. Type an account name or prefix (\"wrk\", \"p\") as the first word in :amp or :puck to filter or send as that account. The token command prints an Amp access token for the thread list; empty uses the CLI's active account. The Threads API command prints a personal access token so Puck can follow and answer the threads it starts"
         font.pixelSize: Theme.fontSizeSmall
         color: Theme.surfaceVariantText
         wrapMode: Text.WordWrap
     }
 
-    Row {
+    Flow {
+        width: parent.width
         spacing: Theme.spacingS
 
         DTextField {
@@ -134,6 +137,14 @@ Column {
 
             width: 240
             placeholderText: "Token command (optional)"
+            Keys.onReturnPressed: root.add()
+        }
+
+        DTextField {
+            id: apiTokenField
+
+            width: 240
+            placeholderText: "Threads API token command (optional)"
             Keys.onReturnPressed: root.add()
         }
 
@@ -182,10 +193,19 @@ Column {
                 }
 
                 StyledText {
-                    width: 240
+                    width: 180
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData.tokenCommand || "CLI active account"
                     color: modelData.tokenCommand ? Theme.surfaceText : Theme.surfaceVariantText
+                    font.pixelSize: Theme.fontSizeMedium
+                    elide: Text.ElideRight
+                }
+
+                StyledText {
+                    width: 180
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modelData.apiTokenCommand || "No thread following"
+                    color: modelData.apiTokenCommand ? Theme.surfaceText : Theme.surfaceVariantText
                     font.pixelSize: Theme.fontSizeMedium
                     elide: Text.ElideRight
                 }

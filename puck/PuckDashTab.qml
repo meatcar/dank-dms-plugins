@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import qs.Common
 import qs.Modules.Plugins
 import qs.Services
@@ -19,13 +20,24 @@ DashTabComponent {
         }
     ]
 
-    ChatView {
-        id: chat
-
+    ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.spacingL
-        daemon: root.daemon
-        owner: "dash"
+        spacing: Theme.spacingM
+
+        ThreadsView {
+            Layout.fillWidth: true
+            daemon: root.daemon
+        }
+
+        ChatView {
+            id: chat
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            daemon: root.daemon
+            owner: "dash"
+        }
     }
 
     onLiveChanged: {

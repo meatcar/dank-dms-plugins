@@ -29,6 +29,16 @@ Item {
 
     property bool quickOpen: false
 
+    property var threadLists: ({})
+    property var threadErrors: ({})
+    property var polling: ({})
+    readonly property var followed: [].concat(...accounts.map(a => (threadLists[a.id] ?? []).map(t => Object.assign({
+                "account": a.id,
+                "color": a.color
+            }, t))))
+    readonly property int working: followed.filter(t => t.state === "working" || t.state === "starting").length
+    readonly property string threadError: accounts.map(a => threadErrors[a.id]).filter(Boolean).join("; ")
+
     readonly property var lastReply: {
         for (let i = messages.length - 1; i >= 0; i--) {
             if (messages[i].role !== "user")
@@ -67,13 +77,15 @@ Item {
         const list = (cfg("accounts", []) || []).filter(a => a?.name).map(a => ({
                     "id": slug(a.name),
                     "name": a.name,
-                    "color": a.color || ""
+                    "color": a.color || "",
+                    "apiTokenCommand": a.apiTokenCommand || ""
                 }));
         accounts = list.length > 0 ? list : [
             {
                 "id": "",
                 "name": "Amp",
-                "color": ""
+                "color": "",
+                "apiTokenCommand": cfg("apiTokenCommand", "")
             }
         ];
     }
@@ -118,6 +130,9 @@ Item {
         }
         if (acc)
             env.PUCK_ACCOUNT = acc;
+        const token = accounts.find(a => a.id === acc)?.apiTokenCommand;
+        if (token)
+            env.PUCK_TOKEN_COMMAND = token;
         return env;
     }
 
@@ -203,6 +218,7 @@ Item {
             }
             if (shouldNotify(job))
                 notify(job.account, r.error ? "Error: " + r.error : (r.reply || ""));
+            pollThreads();
             pump();
         }, job.account);
     }
@@ -225,6 +241,69 @@ Item {
     function notify(acc, text) {
         const name = accounts.length > 1 ? "Puck · " + (accounts.find(a => a.id === acc)?.name ?? acc) : "Puck";
         Quickshell.execDetached(["notify-send", "--app-name=Puck", "--icon=smart_toy", name, text.length > 400 ? text.slice(0, 400) + "…" : text]);
+    }
+
+    function pollThreads() {
+        for (const a of accounts.filter(a => a.apiTokenCommand && !polling[a.id])) {
+            const acc = a.id;
+            setIn("polling", acc, true);
+            run(["threads"], r => {
+                setIn("polling", acc, false);
+                setIn("threadErrors", acc, r.error ?? "");
+                if (r.error)
+                    return;
+                setIn("threadLists", acc, r.threads);
+                for (const t of r.threads.filter(t => t.lastMessage !== undefined))
+                    notifyThread(acc, t);
+            }, acc);
+        }
+    }
+
+    function setIn(prop, key, value) {
+        const next = Object.assign({}, root[prop]);
+        next[key] = value;
+        root[prop] = next;
+    }
+
+    function findThread(key) {
+        key = String(key ?? "").trim();
+        const i = Number(key);
+        if (Number.isInteger(i) && i >= 1 && i <= followed.length)
+            return followed[i - 1];
+        return followed.find(t => t.id === key) ?? null;
+    }
+
+    function reply(key, text, steer) {
+        const t = findThread(key);
+        text = String(text || "").trim();
+        if (!t || !text)
+            return false;
+        run(["reply", t.id, text].concat(steer ? ["--steer"] : []), r => {
+            if (r.error)
+                ToastService.showError("Reply to " + (t.title || t.id) + " failed", r.error);
+            pollThreads();
+        }, t.account);
+        return true;
+    }
+
+    function openThread(t) {
+        Quickshell.execDetached(["xdg-open", t.url]);
+    }
+
+    readonly property var stateLabels: ({
+            "idle": "finished",
+            "awaiting_approval": "needs approval",
+            "error": "stopped on an error"
+        })
+
+    // NOTE: notify-send -A blocks until the notification closes and prints the clicked action.
+    function notifyThread(acc, t) {
+        if (!cfg("notify", true))
+            return;
+        const prefix = accounts.length > 1 ? (accounts.find(a => a.id === acc)?.name ?? acc) + " · " : "";
+        const title = prefix + (t.title || "Thread") + " " + (stateLabels[t.state] ?? t.state);
+        const body = t.lastMessage.length > 400 ? t.lastMessage.slice(0, 400) + "…" : t.lastMessage;
+        Quickshell.execDetached(["sh", "-c", "[ \"$(notify-send \"$@\")\" = open ] && exec xdg-open \"$0\"", t.url, "--app-name=Puck", "--icon=smart_toy", "--action=open=Open thread", title, body]);
     }
 
     function newChat() {
@@ -262,6 +341,14 @@ Item {
                 proc.destroy();
             }
         }
+    }
+
+    Timer {
+        interval: root.working > 0 ? 10000 : 60000
+        running: root.accounts.some(a => a.apiTokenCommand)
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.pollThreads()
     }
 
     LazyLoader {
@@ -307,13 +394,33 @@ Item {
             return root.authState;
         }
 
+        function threads(): string {
+            return JSON.stringify(root.followed.map((t, i) => ({
+                        "n": i + 1,
+                        "id": t.id,
+                        "title": t.title,
+                        "state": t.state,
+                        "account": t.account
+                    })));
+        }
+
+        function reply(thread: string, text: string): string {
+            return root.reply(thread, text, false) ? "sent" : "unknown thread or empty text";
+        }
+
+        function steer(thread: string, text: string): string {
+            return root.reply(thread, text, true) ? "sent" : "unknown thread or empty text";
+        }
+
         function status(): string {
             return JSON.stringify({
                 "account": root.account?.name,
                 "auth": root.authState,
                 "busy": root.busy,
                 "queued": root.queue.length,
-                "messages": root.messages.length
+                "messages": root.messages.length,
+                "threads": root.followed.length,
+                "working": root.working
             });
         }
     }

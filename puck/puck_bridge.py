@@ -8,6 +8,11 @@ Failures print {"error": "..."} and exit 1.
   puck_bridge.py status                 {"signedIn": bool, ...}
   puck_bridge.py logout
   puck_bridge.py send [--new] TEXT      {"reply": "..."}; TEXT "-" reads stdin
+  puck_bridge.py threads                {"threads": [...]}: threads Puck started here
+  puck_bridge.py reply [--steer] ID TEXT  message a thread Puck started
+
+The threads commands use Amp's Threads API with the personal access token that
+$PUCK_TOKEN_COMMAND prints.
 """
 
 import argparse
@@ -38,6 +43,12 @@ STATE_PATH = os.path.join(
     os.environ.get("PUCK_ACCOUNT", ""),
     "state.json",
 )
+ORIGIN = "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(MCP_URL))
+API_URL = os.environ.get("PUCK_API_URL", ORIGIN + "/api/v2")
+TOKEN_COMMAND = os.environ.get("PUCK_TOKEN_COMMAND", "")
+SETTLED = ("idle", "awaiting_approval", "error")
+# NOTE: thread polls run beside sends; a shared file would lose rotated refresh tokens.
+THREADS_PATH = os.path.join(os.path.dirname(STATE_PATH), "threads.json")
 PROTOCOL_VERSION = "2025-06-18"
 TIMEOUT = float(os.environ.get("PUCK_TIMEOUT", "600"))
 
@@ -53,21 +64,21 @@ def emit(**obj):
 # --- state -----------------------------------------------------------------
 
 
-def load_state():
+def load_state(path=STATE_PATH):
     try:
-        with open(STATE_PATH) as f:
+        with open(path) as f:
             return json.load(f)
     except FileNotFoundError:
         return {}
 
 
-def save_state(state):
-    os.makedirs(os.path.dirname(STATE_PATH), mode=0o700, exist_ok=True)
-    tmp = STATE_PATH + ".tmp"
+def save_state(state, path=STATE_PATH):
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    tmp = path + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         json.dump(state, f)
-    os.replace(tmp, STATE_PATH)
+    os.replace(tmp, path)
 
 
 # --- http ------------------------------------------------------------------
@@ -347,7 +358,9 @@ def send(text, new):
             raise Fail("Puck is still working; ask again later")
         time.sleep(3)
         out = mcp.puck("read_reply", {"replyHandle": out["replyHandle"]})
-    state["conversation_id"] = out["conversationID"]
+    conv = state["conversation_id"] = out["conversationID"]
+    older = [c for c in state.get("conversations", []) if c != conv]
+    state["conversations"] = (older + [conv])[-20:]
     save_state(state)
     if out["status"] == "failed":
         raise Fail(out.get("error") or "Puck failed")
@@ -356,6 +369,92 @@ def send(text, new):
         q = out.get("question") or {}
         reply = "\n\n".join(filter(None, [q.get("title"), q.get("message"), out["url"]]))
     emit(reply=reply, conversation=out["conversationID"], status=out["status"])
+
+
+# --- threads api -----------------------------------------------------------
+
+
+# NOTE: cache the token; commands such as `op read` prompt on every run.
+def api_token(tstate, fresh=False):
+    if tstate.get("token") and tstate.get("token_command") == TOKEN_COMMAND and not fresh:
+        return tstate["token"]
+    if not TOKEN_COMMAND:
+        raise Fail("no Threads API token command; see the Puck README")
+    token = subprocess.run(
+        ["sh", "-c", TOKEN_COMMAND], capture_output=True, text=True, timeout=120
+    ).stdout.strip()
+    if not token:
+        raise Fail("the Threads API token command printed nothing")
+    tstate.update(token=token, token_command=TOKEN_COMMAND)
+    save_state(tstate, THREADS_PATH)
+    return token
+
+
+def api(tstate, path, data=None):
+    for fresh in (False, True):
+        headers = {
+            "Authorization": "Bearer " + api_token(tstate, fresh),
+            "Accept": "application/json",
+        }
+        status, _, body = request(API_URL + path, data, headers)
+        if status != 401:
+            break
+    if status >= 400:
+        try:
+            out = json.loads(body)
+            detail = out.get("error") or out.get("message")
+        except ValueError:
+            detail = body[:200].decode(errors="replace")
+        raise Fail(f"Threads API {status}: {detail}")
+    return json.loads(body)
+
+
+def last_reply(tstate, thread):
+    text, cursor = "", ""
+    while True:
+        page = api(tstate, f"/threads/{thread}/messages?limit=100{cursor}")
+        for m in page["messages"]:
+            parts = [c["text"] for c in m.get("content", []) if c.get("type") == "text"]
+            if m.get("role") == "assistant" and parts:
+                text = "\n\n".join(parts).strip()
+        if not page.get("nextCursor"):
+            return text
+        cursor = "&cursor=" + urllib.parse.quote(page["nextCursor"])
+
+
+def threads():
+    state = load_state()
+    tstate = load_state(THREADS_PATH)
+    parents = set(state.get("conversations", []))
+    seen = tstate.get("seen")
+    first = seen is None
+    seen = seen or {}
+    rows = []
+    for t in api(tstate, "/user/threads?limit=100")["threads"]:
+        if t.get("parentThreadID") not in parents:
+            continue
+        row = {
+            "id": t["id"],
+            "title": t.get("title") or "",
+            "state": (t.get("agentState") or {}).get("state", "starting"),
+            "url": f"{ORIGIN}/threads/{t['id']}",
+        }
+        mark = f"{row['state']}:{t.get('stats', {}).get('messageCount')}"
+        if not first and row["state"] in SETTLED and seen.get(t["id"]) != mark:
+            row["lastMessage"] = last_reply(tstate, t["id"])
+        seen[t["id"]] = mark
+        rows.append(row)
+    tstate["seen"] = {r["id"]: seen[r["id"]] for r in rows}
+    save_state(tstate, THREADS_PATH)
+    emit(threads=rows)
+
+
+def reply(thread, text, steer):
+    body = {"message": text}
+    if steer:
+        body["steer"] = True
+    out = api(load_state(THREADS_PATH), f"/threads/{thread}/messages", body)
+    emit(messageID=out["messageID"], url=out["thread"]["url"])
 
 
 # --- main ------------------------------------------------------------------
@@ -371,6 +470,11 @@ def main():
     sp = sub.add_parser("send")
     sp.add_argument("--new", action="store_true")
     sp.add_argument("text")
+    sub.add_parser("threads")
+    rp = sub.add_parser("reply")
+    rp.add_argument("--steer", action="store_true")
+    rp.add_argument("thread")
+    rp.add_argument("text")
     args = p.parse_args()
 
     try:
@@ -380,14 +484,22 @@ def main():
             state = load_state()
             emit(signedIn=bool(state.get("refresh_token") or state.get("access_token")), mcp=MCP_URL, clientId=CLIENT_ID)
         elif args.cmd == "logout":
-            if os.path.exists(STATE_PATH):
-                os.remove(STATE_PATH)
+            for path in (STATE_PATH, THREADS_PATH):
+                if os.path.exists(path):
+                    os.remove(path)
             emit(signedIn=False)
         elif args.cmd == "send":
             text = sys.stdin.read() if args.text == "-" else args.text
             if not text.strip():
                 raise Fail("empty message")
             send(text.strip(), args.new)
+        elif args.cmd == "threads":
+            threads()
+        elif args.cmd == "reply":
+            text = sys.stdin.read() if args.text == "-" else args.text
+            if not text.strip():
+                raise Fail("empty message")
+            reply(args.thread, text.strip(), args.steer)
     except Fail as e:
         emit(error=str(e))
         sys.exit(1)
