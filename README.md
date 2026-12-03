@@ -13,6 +13,24 @@ as a monorepo entry (`repo` + `path`).
 - [puck](./puck): talk to Amp's Puck from the bar, launcher (`:puck`), dash, and desktop
 - [amp](./amp): fuzzy-pick Amp threads and Puck conversations from the launcher (`:amp`)
 
+### Calendar Agenda call detection
+
+Calendar Agenda checks event URLs, locations, and descriptions for meeting links.
+The built-in meeting keywords require a matching provider hostname and a join path.
+Provider homepages, Zoom recordings, support articles, and Teams channel links do
+not count as calls. Ordinary event links remain clickable.
+
+Custom meeting keywords still match URL fragments. Use a specific hostname and
+room path to avoid false positives. Remove a provider from the keywords to disable
+its detection, or clear the setting to disable all call detection.
+
+Notification Join actions recheck the latest loaded calendar data and meeting
+keywords. Cancelled, rescheduled, ended, or no-longer-callable events do not open;
+an unchanged occurrence uses its current meeting URL.
+
+Run the classification and reminder regression tests with
+`node --test calendarAgenda/agenda.test.cjs`.
+
 ## Development
 
 Plugins use the `D*` widgets from `qs.DCommon.Widgets`. Development scripts target

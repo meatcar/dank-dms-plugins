@@ -27,23 +27,33 @@ Item {
         const minutes = Math.max(1, Math.ceil((ev.start.getTime() - now.getTime()) / 60000));
         const summary = minutes === 1 ? "Call in 1 minute" : "Call in " + minutes + " minutes";
         const notification = callNotificationComponent.createObject(root, {
-            meetingUrl: Agenda.findLink(ev, meetingKeywords()).url,
+            occurrence: Agenda.occurrenceKey(ev),
             summary: summary,
             body: ev.title
         });
         notification.running = true;
     }
 
-    function checkCallReminders() {
-        const now = new Date();
+    function currentEvents(now) {
         const events = [];
-        for (let off = 0; off < 2; off++) {
+        for (let off = -1; off < 2; off++) {
             const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off);
             for (const ev of CalendarService.getEventsForDate(day))
                 events.push(ev);
         }
+        return events;
+    }
 
-        const plan = Agenda.planCallReminders(events, now, 5, meetingKeywords(), notifiedCalls);
+    function joinCall(occurrence) {
+        const now = new Date();
+        const url = Agenda.reminderJoinUrl(currentEvents(now), occurrence, now, meetingKeywords());
+        if (url)
+            openLink(url);
+    }
+
+    function checkCallReminders() {
+        const now = new Date();
+        const plan = Agenda.planCallReminders(currentEvents(now), now, 5, meetingKeywords(), notifiedCalls);
         for (const ev of plan.due)
             notifyCall(ev, now);
         notifiedCalls = plan.notified;
@@ -112,7 +122,7 @@ Item {
         Process {
             id: callNotification
 
-            required property string meetingUrl
+            required property string occurrence
             required property string summary
             required property string body
 
@@ -121,7 +131,7 @@ Item {
             stdout: StdioCollector {
                 onStreamFinished: {
                     if (text.trim() === "join")
-                        root.openLink(callNotification.meetingUrl);
+                        root.joinCall(callNotification.occurrence);
                 }
             }
 

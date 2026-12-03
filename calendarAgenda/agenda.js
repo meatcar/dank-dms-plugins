@@ -15,11 +15,38 @@ function cleanUrl(u) {
   return u.replace(TRAILING_PUNCT_RE, "");
 }
 
+var JOIN_PATHS = {
+  "meet.google.com": /^\/(?:[a-z]{3}-[a-z]{4}-[a-z]{3}|lookup\/[^/?#]+)\/?$/,
+  "zoom.us": /^\/(?:j\/\d+|my\/[^/?#]+|wc\/\d+\/join)\/?$/,
+  "teams.microsoft.com": /^\/(?:l\/meetup-join\/[^/?#]+\/\d+|meet\/\d+)\/?$/,
+  "teams.live.com": /^\/meet\/\d+\/?$/,
+  "webex.com": /^\/(?:meet\/[^/?#]+|join\/[^/?#]+)\/?$/,
+  "meet.jit.si": /^\/[^/?#]+\/?$/,
+  "whereby.com": /^\/[^/?#]+\/?$/,
+};
+
+function isMeetingUrl(url, keyword) {
+  const provider = keyword.toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(JOIN_PATHS, provider)) return url.includes(keyword);
+
+  const parts = url.match(/^https?:\/\/([^/?#]+)([^?#]*)(\?[^#]*)?(?:#.*)?$/i);
+  if (!parts) return false;
+  const host = parts[1].toLowerCase().replace(/:\d+$/, "");
+  const subdomains = provider === "zoom.us" || provider === "webex.com";
+  if (host !== provider && !(subdomains && host.endsWith("." + provider))) return false;
+  if (parts[1].includes("@")) return false;
+
+  if (provider === "webex.com" && /^\/(?:[^/]+\/)?j\.php$/.test(parts[2]))
+    return /[?&]MTID=[^&#]+/i.test(parts[3] || "");
+  return JOIN_PATHS[provider].test(parts[2]);
+}
+
 function findLink(ev, keywords) {
   const hay = [ev.url, ev.location, ev.description].join(" ");
   const urls = hay.match(URL_RE) || [];
   for (const u of urls) {
-    if (keywords.some((k) => u.includes(k))) return { url: cleanUrl(u), meeting: true };
+    const url = cleanUrl(u);
+    if (keywords.some((k) => isMeetingUrl(url, k))) return { url, meeting: true };
   }
   return { url: urls.length > 0 ? cleanUrl(urls[0]) : "", meeting: false };
 }
@@ -73,6 +100,20 @@ function agendaForDay(events, now) {
     return a.start.getTime() - b.start.getTime();
   });
   return out;
+}
+
+function occurrenceKey(ev) {
+  return JSON.stringify([
+    ev.id === undefined || ev.id === null ? ev.title : ev.id,
+    ev.start.getTime(),
+  ]);
+}
+
+function reminderJoinUrl(events, key, now, keywords) {
+  const ev = events.find((event) => occurrenceKey(event) === key);
+  if (!ev || ev.allDay || ev.isMultiDay || ev.end.getTime() <= now.getTime()) return "";
+  const link = findLink(ev, keywords);
+  return link.meeting ? link.url : "";
 }
 
 function planCallReminders(events, now, leadMinutes, keywords, notified) {
