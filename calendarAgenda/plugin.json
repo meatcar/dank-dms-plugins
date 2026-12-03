@@ -2,7 +2,7 @@
   "id": "calendarAgenda",
   "name": "Calendar Agenda",
   "description": "Upcoming khal events with countdown chips, a two-day agenda, meeting launcher commands, and critical call reminders",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "license": "MIT",
   "author": "meatcar",
   "icon": "calendar_month",
@@ -15,6 +15,6 @@
   },
   "settings": "./CalendarAgendaSettings.qml",
   "trigger": ":a",
-  "requires_dms": ">=1.5.0",
+  "requires_dms": ">=2.0.0",
   "permissions": ["settings_read", "settings_write", "process"]
 }

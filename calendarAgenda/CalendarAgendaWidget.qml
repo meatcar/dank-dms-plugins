@@ -3,7 +3,7 @@ import Quickshell
 import qs.Common
 import qs.Modules.Plugins
 import qs.Services
-import qs.Widgets
+import qs.DCommon.Widgets
 import "agenda.js" as Agenda
 
 PluginComponent {
@@ -287,7 +287,7 @@ PluginComponent {
                                     color: Theme.surfaceText
                                 }
 
-                                DankIcon {
+                                DIcon {
                                     id: rowLink
 
                                     visible: agendaRow.clickable
@@ -318,7 +318,7 @@ PluginComponent {
         Row {
             spacing: Theme.spacingXS
 
-            DankIcon {
+            DIcon {
                 name: root.shownEvents.length > 0 ? "event_upcoming" : "calendar_month"
                 size: root.iconSize
                 color: Theme.primary
@@ -385,7 +385,7 @@ PluginComponent {
         Column {
             spacing: Theme.spacingXS
 
-            DankIcon {
+            DIcon {
                 name: root.shownEvents.length > 0 ? "event_upcoming" : "calendar_month"
                 size: root.iconSize
                 color: Theme.primary

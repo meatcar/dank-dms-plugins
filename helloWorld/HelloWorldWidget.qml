@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Modules.Plugins
-import qs.Widgets
+import qs.DCommon.Widgets
 
 PluginComponent {
     id: root
@@ -12,7 +12,7 @@ PluginComponent {
         Row {
             spacing: Theme.spacingS
 
-            DankIcon {
+            DIcon {
                 name: "waving_hand"
                 size: root.iconSize
                 color: Theme.primary
@@ -29,7 +29,7 @@ PluginComponent {
     }
 
     verticalBarPill: Component {
-        DankIcon {
+        DIcon {
             name: "waving_hand"
             size: root.iconSize
             color: Theme.primary

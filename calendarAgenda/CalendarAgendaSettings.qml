@@ -2,7 +2,7 @@ import QtQuick
 import qs.Common
 import qs.Modules.Plugins
 import qs.Services
-import qs.Widgets
+import qs.DCommon.Widgets
 import "agenda.js" as Agenda
 
 PluginSettings {
@@ -157,7 +157,7 @@ PluginSettings {
                     anchors.verticalCenter: parent.verticalCenter
                 }
 
-                DankButton {
+                DButton {
                     text: "Cancel"
                     iconName: "close"
                     visible: root.editingVariantId !== ""
@@ -175,7 +175,7 @@ PluginSettings {
                     color: Theme.surfaceVariantText
                 }
 
-                DankTextField {
+                DTextField {
                     id: nameField
 
                     width: parent.width
@@ -197,7 +197,7 @@ PluginSettings {
                     color: Theme.surfaceVariantText
                 }
 
-                DankSlider {
+                DSlider {
                     id: lookaheadSlider
 
                     width: parent.width
@@ -219,7 +219,7 @@ PluginSettings {
                     color: Theme.surfaceVariantText
                 }
 
-                DankSlider {
+                DSlider {
                     id: clusterSlider
 
                     width: parent.width
@@ -241,7 +241,7 @@ PluginSettings {
                     color: Theme.surfaceVariantText
                 }
 
-                DankSlider {
+                DSlider {
                     id: titleSlider
 
                     width: parent.width
@@ -266,7 +266,7 @@ PluginSettings {
                         color: Theme.surfaceVariantText
                     }
 
-                    DankToggle {
+                    DToggle {
                         id: countdownOnlyToggle
 
                         checked: false
@@ -285,7 +285,7 @@ PluginSettings {
                         color: Theme.surfaceVariantText
                     }
 
-                    DankToggle {
+                    DToggle {
                         id: showAgoToggle
 
                         checked: true
@@ -296,7 +296,7 @@ PluginSettings {
                 }
             }
 
-            DankButton {
+            DButton {
                 text: root.editingVariantId ? "Update Variant" : "Create Variant"
                 iconName: root.editingVariantId ? "check" : "add"
                 onClicked: {
@@ -409,7 +409,7 @@ PluginSettings {
                             anchors.verticalCenter: parent.verticalCenter
                             color: editArea.containsMouse ? Theme.primary : "transparent"
 
-                            DankIcon {
+                            DIcon {
                                 anchors.centerIn: parent
                                 name: "edit"
                                 size: 16
@@ -435,7 +435,7 @@ PluginSettings {
                             anchors.verticalCenter: parent.verticalCenter
                             color: deleteArea.containsMouse ? Theme.error : "transparent"
 
-                            DankIcon {
+                            DIcon {
                                 anchors.centerIn: parent
                                 name: "delete"
                                 size: 16
