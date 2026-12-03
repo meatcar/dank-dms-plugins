@@ -12,7 +12,7 @@ Two ways to run a plugin. Both symlink the plugin dir, so edits are picked up on
 ## The sandbox
 
 **Purpose**: protect files, config, and the live shell from plugin bugs — a stray
-`Process { command: ["rm", ...] }`, a hardcoded `~/.config/DankMaterialShell`, a
+`Process { command: ["rm", ...] }`, a hardcoded `~/.config/dms`, a
 `saveSettings()` in the wrong instance. It is not a security boundary against a hostile
 plugin: GPU, `/sys`, network, and the system DBus are open.
 
@@ -39,7 +39,7 @@ to the first bar config if not already placed. `SANDBOX=<name>` gives a second s
 dir for a parallel iteration.
 
 **Addressing it**: `dms ipc` finds its instance by `WAYLAND_DISPLAY` via
-`danklinux-*.session` in `$XDG_RUNTIME_DIR`, then talks to quickshell by pid.
+`dms-*.session` in `$XDG_RUNTIME_DIR`, then talks to quickshell by pid.
 `sandbox-ipc` sets both env vars to the scratch dir's values. This is why the pid
 namespace is shared and why the runtime dir has the same path inside and out — both
 are annotated in `scripts/sandbox.sh`.

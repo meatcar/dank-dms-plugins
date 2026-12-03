@@ -6,7 +6,7 @@
 set -euo pipefail
 
 root=${FLAKE_ROOT:-$PWD}
-dest=${XDG_CONFIG_HOME:-$HOME/.config}/DankMaterialShell/plugins
+dest=${XDG_CONFIG_HOME:-$HOME/.config}/dms/plugins
 mkdir -p "$dest"
 
 live=0
@@ -36,6 +36,11 @@ for dir in "${dirs[@]}"; do
     fi
   else
     ln -sfn "$dir" "$link"
+    # NOTE: shell finds new plugin dirs via a file watcher, not on enable
+    for _ in {1..30}; do
+      [[ $(dms ipc call plugins status "$id") == PLUGIN_NOT_FOUND* ]] || break
+      sleep 0.1
+    done
     dms ipc call plugins enable "$id" >/dev/null
   fi
   dms ipc call plugins reload "$id" >/dev/null 2>&1 || true

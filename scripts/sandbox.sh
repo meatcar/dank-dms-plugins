@@ -9,9 +9,9 @@ set -euo pipefail
 root=${FLAKE_ROOT:-$PWD}
 name=${SANDBOX:-default}
 scratch=$XDG_RUNTIME_DIR/dms-sandbox/$name
-live=${XDG_CONFIG_HOME:-$HOME/.config}/DankMaterialShell
+live=${XDG_CONFIG_HOME:-$HOME/.config}/dms
 home=$scratch/home
-cfg=$home/.config/DankMaterialShell
+cfg=$home/.config/dms
 
 if (($# == 0)); then
   mapfile -t dirs < <(find "$root" -mindepth 2 -maxdepth 2 -name plugin.json -printf '%h\n' | sort)
@@ -20,7 +20,12 @@ else
   for arg; do dirs+=("$(realpath "$arg")"); done
 fi
 
-case $scratch in */dms-sandbox/*) rm -rf "$scratch" ;; esac
+case $scratch in */dms-sandbox/*)
+  # NOTE: dms extracts its UI read-only into the runtime dir
+  [[ ! -e $scratch ]] || chmod -R u+w "$scratch"
+  rm -rf "$scratch"
+  ;;
+esac
 mkdir -p "$cfg/plugins" "$home/.config/niri" "$scratch/run"
 
 # NOTE: markers present = no first-launch wizard, no changelog popup
@@ -70,7 +75,7 @@ echo "scratch: $scratch"
 echo "dms log: $home/dms.log"
 bwrap_args=(
   --die-with-parent
-  # NOTE: pid ns stays shared; dms ipc addresses the shell by pid from danklinux-*.pid
+  # NOTE: pid ns stays shared; dms ipc addresses the shell by pid from dms-*.pid
   --unshare-user --unshare-ipc --unshare-uts --unshare-cgroup
   --clearenv "${env_args[@]}"
   --setenv XDG_SESSION_TYPE wayland --setenv XDG_CURRENT_DESKTOP niri
@@ -93,7 +98,7 @@ bwrap_args=(
   --ro-bind-try "$(readlink -f "$HOME/.nix-profile")" "$HOME/.nix-profile"
   --ro-bind "$root" "$root"
   # NOTE: runtime dir must have the same path inside and out; quickshell's
-  # instance registry and danklinux-*.session store absolute paths
+  # instance registry and dms-*.session store absolute paths
   --tmpfs "$XDG_RUNTIME_DIR"
   --bind "$scratch/run" "$scratch/run"
   --bind "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" "$scratch/run/$WAYLAND_DISPLAY"
