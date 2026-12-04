@@ -2,18 +2,19 @@ import QtQuick
 import qs.Common
 import qs.Services
 import qs.DCommon.Widgets
-import qs.Modules.Plugins
+import qs.Modules.Settings.Widgets
 
 Column {
     id: root
 
+    required property string ampUrl
     readonly property var palette: ["#4f8cff", "#c678dd", "#98c379", "#e5c07b", "#e06c75", "#56b6c2"]
     property var items: []
-    property string pendingColor: ""
-    readonly property string newColor: pendingColor || palette[items.length % palette.length]
+    property bool formOpen: false
+    property int editing: -1
+    property string formColor: ""
 
-    width: parent.width
-    spacing: Theme.spacingM
+    width: parent?.width ?? 0
 
     function load() {
         items = PluginService.loadPluginData("duxAmp", "accounts", []) || [];
@@ -24,37 +25,36 @@ Column {
         PluginService.savePluginData("duxAmp", "accounts", next);
     }
 
-    function setColor(index, color) {
-        const next = items.slice();
-        next[index] = Object.assign({}, next[index], {
-            "color": color
-        });
-        save(next);
-    }
-
     function remove(index) {
         const next = items.slice();
         next.splice(index, 1);
         save(next);
+        formOpen = false;
     }
 
-    function add() {
-        const name = nameField.text.trim();
+    function openForm(index) {
+        const account = items[index] ?? {};
+        editing = index;
+        formColor = account.color || palette[items.length % palette.length];
+        nameRow.value = account.name || "";
+        tokenRow.value = account.tokenCommand || "";
+        apiTokenRow.value = account.apiTokenCommand || "";
+        formOpen = true;
+    }
+
+    function submit() {
+        const name = nameRow.value.trim();
         if (!name)
             return;
-        save(items.concat([
-            {
-                "name": name,
-                "color": newColor,
-                "tokenCommand": tokenField.text.trim(),
-                "apiTokenCommand": apiTokenField.text.trim()
-            }
-        ]));
-        nameField.text = "";
-        tokenField.text = "";
-        apiTokenField.text = "";
-        pendingColor = "";
-        nameField.forceActiveFocus();
+        const next = items.slice();
+        next.splice(editing < 0 ? next.length : editing, editing < 0 ? 0 : 1, {
+            "name": name,
+            "color": formColor,
+            "tokenCommand": tokenRow.value.trim(),
+            "apiTokenCommand": apiTokenRow.value.trim()
+        });
+        save(next);
+        formOpen = false;
     }
 
     function pickColor(title, current, done) {
@@ -83,8 +83,8 @@ Column {
 
         signal clicked
 
-        width: 36
-        height: 36
+        width: 28
+        height: 28
         radius: Theme.cornerRadius
         border.color: swatchArea.containsMouse ? Theme.primary : Theme.outlineStrong
         border.width: 2
@@ -99,127 +99,140 @@ Column {
         }
     }
 
-    StyledText {
-        text: "Amp accounts"
-        font.pixelSize: Theme.fontSizeMedium
-        font.weight: Theme.fontWeightMedium
-        color: Theme.surfaceText
+    component LinkButton: DButton {
+        property string url
+
+        iconName: "open_in_new"
+        text: "Get token"
+        onClicked: Qt.openUrlExternally(url)
     }
 
-    StyledText {
-        width: parent.width
-        text: "Used by Puck and the thread list. Click a swatch to change its color. Type an account name or prefix (\"wrk\", \"p\") as the first word in :amp to filter threads or ask Puck as that account. The token command prints an Amp access token for the thread list; empty uses the CLI's active account. The Threads API command prints a personal access token so Puck can follow and answer the threads it starts"
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.surfaceVariantText
-        wrapMode: Text.WordWrap
-    }
+    SettingsSectionLabel {
+        text: "Accounts"
 
-    Flow {
-        width: parent.width
-        spacing: Theme.spacingS
-
-        DTextField {
-            id: nameField
-
-            width: 120
-            placeholderText: "Name"
-            Keys.onReturnPressed: root.add()
-        }
-
-        Swatch {
-            color: root.newColor
-            onClicked: root.pickColor("New account color", root.newColor, c => root.pendingColor = c)
-        }
-
-        DTextField {
-            id: tokenField
-
-            width: 240
-            placeholderText: "Token command (optional)"
-            Keys.onReturnPressed: root.add()
-        }
-
-        DTextField {
-            id: apiTokenField
-
-            width: 240
-            placeholderText: "Threads API token command (optional)"
-            Keys.onReturnPressed: root.add()
-        }
-
-        DButton {
-            width: 50
-            height: 36
-            text: I18n.tr("Add")
-            onClicked: root.add()
+        actions: DButton {
+            iconName: "person_add"
+            text: "Add account"
+            onClicked: root.openForm(-1)
         }
     }
 
-    Repeater {
-        model: root.items
+    SettingsGroup {
+        slotColor: SettingsMetrics.controlColor
 
-        StyledRect {
-            required property int index
-            required property var modelData
+        SettingsRow {
+            subtitle: root.items.length === 0 ? "Optional. Without accounts, Puck uses the browser's Amp sign-in and the thread list uses the CLI's. Add one per Amp account to give each its own sign-in and color." : "Type an account's name or prefix as the first word in :amp to use it. Click an account to edit it."
+        }
 
-            width: root.width
-            height: 44
-            radius: Theme.cornerRadius
-            color: Theme.chipSurface
-            border.width: 0
+        Repeater {
+            model: root.items
 
-            Row {
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.spacingS
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.spacingM
+            SettingsRow {
+                required property int index
+                required property var modelData
 
-                Swatch {
-                    width: 28
-                    height: 28
+                title: modelData.name || ""
+                subtitle: (modelData.tokenCommand ? "Thread list: own token" : "Thread list: CLI account") + " · " + (modelData.apiTokenCommand ? "Follows threads" : "Doesn't follow threads")
+                clickable: true
+                active: root.formOpen && root.editing === index
+                onClicked: root.openForm(index)
+
+                leading: Swatch {
                     anchors.verticalCenter: parent.verticalCenter
                     color: modelData.color || Theme.primary
-                    onClicked: root.pickColor(modelData.name, color, c => root.setColor(index, c))
+                    onClicked: root.pickColor(modelData.name, color, c => {
+                        const next = root.items.slice();
+                        next[index] = Object.assign({}, modelData, {
+                            "color": c
+                        });
+                        root.save(next);
+                    })
                 }
 
-                StyledText {
-                    width: 120
+                DActionButton {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: modelData.name || ""
-                    color: Theme.surfaceText
-                    font.pixelSize: Theme.fontSizeMedium
-                    elide: Text.ElideRight
+                    iconName: "delete"
+                    tooltipText: "Remove " + modelData.name
+                    onClicked: root.remove(index)
                 }
-
-                StyledText {
-                    width: 180
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: modelData.tokenCommand || "CLI active account"
-                    color: modelData.tokenCommand ? Theme.surfaceText : Theme.surfaceVariantText
-                    font.pixelSize: Theme.fontSizeMedium
-                    elide: Text.ElideRight
-                }
-
-                StyledText {
-                    width: 180
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: modelData.apiTokenCommand || "No thread following"
-                    color: modelData.apiTokenCommand ? Theme.surfaceText : Theme.surfaceVariantText
-                    font.pixelSize: Theme.fontSizeMedium
-                    elide: Text.ElideRight
-                }
-            }
-
-            ListSettingRemoveButton {
-                onClicked: root.remove(index)
             }
         }
-    }
 
-    StyledText {
-        text: "No accounts: Puck and the thread list use the CLI's active account"
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.surfaceVariantText
-        visible: root.items.length === 0
+        TextRow {
+            visible: root.items.length === 0 && !root.formOpen
+            key: "apiTokenCommand"
+            text: "Follow threads token command"
+            description: "Prints a personal access token. Empty: Puck doesn't follow the threads it starts"
+            placeholderText: "secret-tool lookup service ampcode.com kind pat"
+
+            actions: LinkButton {
+                url: root.ampUrl + "/settings/access-tokens"
+            }
+        }
+
+        SettingsTextFieldRow {
+            id: nameRow
+
+            visible: root.formOpen
+            text: root.editing < 0 ? "New account name" : "Name"
+            description: root.editing < 0 ? "Such as work or personal" : "Renaming signs this account in to Puck again"
+            onAccepted: root.submit()
+
+            actions: Swatch {
+                color: root.formColor
+                onClicked: root.pickColor(nameRow.value || "New account", root.formColor, c => root.formColor = c)
+            }
+        }
+
+        SettingsTextFieldRow {
+            id: tokenRow
+
+            visible: root.formOpen
+            text: "Thread list token command"
+            description: "Prints an Amp access token. Empty: the account amp login signed in to"
+            placeholderText: "secret-tool lookup service ampcode.com kind amp-work"
+            onAccepted: root.submit()
+
+            actions: LinkButton {
+                url: root.ampUrl + "/settings/security#access-token"
+            }
+        }
+
+        SettingsTextFieldRow {
+            id: apiTokenRow
+
+            visible: root.formOpen
+            text: "Follow threads token command"
+            description: "Prints a personal access token. Empty: Puck doesn't follow the threads it starts"
+            placeholderText: "secret-tool lookup service ampcode.com kind pat"
+            onAccepted: root.submit()
+
+            actions: LinkButton {
+                url: root.ampUrl + "/settings/access-tokens"
+            }
+        }
+
+        SettingsRow {
+            visible: root.formOpen
+
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.spacingS
+
+                DButton {
+                    text: "Cancel"
+                    backgroundColor: "transparent"
+                    textColor: Theme.primary
+                    onClicked: root.formOpen = false
+                }
+
+                DButton {
+                    enabled: nameRow.value.trim() !== ""
+                    iconName: "check"
+                    text: root.editing < 0 ? "Add" : "Save"
+                    onClicked: root.submit()
+                }
+            }
+        }
     }
 }

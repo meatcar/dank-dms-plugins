@@ -44,10 +44,11 @@ finishes, waits for approval, or fails, a notification shows its last assistant 
 an action that opens the thread. IPC `reply` and `steer` take the number from `threads` or a
 thread ID.
 
-The API needs a personal access token (Amp Settings → Access Tokens) with the scopes
+The API needs a personal access token from
+[Amp Settings → Access Tokens](https://ampcode.com/settings/access-tokens) with the scopes
 `amp.api:threads:write`, `amp.api:threads.meta:read`, and `amp.api:threads.contents:read`.
-Set a command that prints it, for example `op read op://…`, as "Threads API token command" on
-each account, or in the plugin setting of the same name when there are no accounts. The
+Set a command that prints it, for example `op read op://…`, as "Follow threads token command"
+on each account, or under Accounts when there are none. The
 token is cached in `~/.local/state/dux-amp/threads.json` (mode 0600) and fetched again on a
 401 or when the command changes.
 
@@ -90,7 +91,7 @@ Mod+T { spawn "dms" "ipc" "call" "launcher" "openQuery" ":amp "; }
 
 ## Accounts
 
-Add accounts in the plugin settings and click a swatch to pick its color. Each one signs in on its own and keeps its
+Add accounts under Accounts in the plugin settings; click an account to edit it and its swatch to pick its color. Each one signs in on its own and keeps its
 own chat. The active account's color tints the bar icon, the account chips, and the quick-ask
 border. Switch with the chips, Ctrl+Tab in any Puck text field, `:amp` → "Switch Puck to …", or
 `dms ipc call duxAmp account work` / `nextAccount`. In `:amp`, a first word that names an
@@ -98,8 +99,9 @@ account filters the thread list to it and sends one Puck message on it without s
 (`:amp wrk deploy status?`). It matches a prefix or the letters in order (`p`, `pers`, `wrk`).
 Sign-in uses whichever Amp account your browser is signed in to.
 
-An account's token command prints an Amp access token (`AMP_API_KEY`) for the thread list,
-such as `secret-tool lookup amp work`. Without one, the CLI's active account is used.
+An account's "Thread list token command" prints an Amp access token (`AMP_API_KEY`, from
+[Amp Settings → Security](https://ampcode.com/settings/security#access-token)) for the thread
+list, such as `secret-tool lookup amp work`. Without one, the CLI's active account is used.
 
 Niri binds:
 

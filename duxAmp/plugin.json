@@ -2,7 +2,7 @@
   "id": "duxAmp",
   "name": "Dux Amp",
   "description": "Ask Puck, Amp's assistant, from the bar, launcher, dash, or desktop, follow the threads it starts, and open any Amp thread with :amp",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "license": "MIT",
   "author": "meatcar",
   "icon": "smart_toy",
