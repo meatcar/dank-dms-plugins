@@ -15,7 +15,6 @@ Column {
     width: parent.width
     spacing: Theme.spacingM
 
-    // NOTE: both the duxAmp and amp settings pages edit duxAmp's "accounts" key.
     function load() {
         items = PluginService.loadPluginData("duxAmp", "accounts", []) || [];
     }
@@ -109,7 +108,7 @@ Column {
 
     StyledText {
         width: parent.width
-        text: "Shared by the Puck and Amp plugins. Click a swatch to change its color. Type an account name or prefix (\"wrk\", \"p\") as the first word in :amp or :puck to filter or send as that account. The token command prints an Amp access token for the thread list; empty uses the CLI's active account. The Threads API command prints a personal access token so Puck can follow and answer the threads it starts"
+        text: "Used by Puck and the thread list. Click a swatch to change its color. Type an account name or prefix (\"wrk\", \"p\") as the first word in :amp to filter threads or ask Puck as that account. The token command prints an Amp access token for the thread list; empty uses the CLI's active account. The Threads API command prints a personal access token so Puck can follow and answer the threads it starts"
         font.pixelSize: Theme.fontSizeSmall
         color: Theme.surfaceVariantText
         wrapMode: Text.WordWrap

@@ -3,13 +3,14 @@ import Quickshell
 import Quickshell.Io
 import qs.Common
 import qs.Services
-import "../duxAmp/AccountMatch.js" as AccountMatch
+import "AccountMatch.js" as AccountMatch
 
 QtObject {
     id: root
 
     property var pluginService: null
-    property string pluginId: "amp"
+    property string pluginId: "duxAmp"
+    readonly property var daemon: PluginService.pluginDaemonInstances[pluginId] ?? null
 
     property var threads: ({})
     property var errors: ({})
@@ -53,9 +54,8 @@ QtObject {
         return String(pluginService?.loadPluginData(pluginId, key, dflt) || dflt).trim();
     }
 
-    // NOTE: accounts live in the duxAmp plugin so both share names and colors.
     function accounts() {
-        const list = (pluginService?.loadPluginData("duxAmp", "accounts", []) || []).filter(a => a?.name);
+        const list = (pluginService?.loadPluginData(pluginId, "accounts", []) || []).filter(a => a?.name);
         return list.length > 0 ? list : [
             {
                 "name": "",
@@ -162,7 +162,7 @@ QtObject {
         return words.every(w => text.includes(w) || AccountMatch.subsequence(w, text));
     }
 
-    function getItems(query) {
+    function threadItems(query) {
         if (stale)
             refresh();
         const accs = accounts();
@@ -198,7 +198,8 @@ QtObject {
                 "icon": r.t.puck ? "svg+corner:" + dot(r.color) + "|smart_toy" : "svg:" + dot(r.color),
                 "comment": meta.join(" · "),
                 "keywords": [r.t.id, r.acc.name, r.t.puck ? "puck" : r.t.repo].filter(Boolean),
-                "action": "open:" + r.t.id
+                "action": "open:" + r.t.id,
+                "categories": ["Threads"]
             };
             // NOTE: the launcher scores the whole query, account word included; keep our filter and recency order.
             if (scoped)
@@ -216,10 +217,102 @@ QtObject {
         return items;
     }
 
+    function puckItems(query) {
+        const q = String(query || "").trim();
+        const accounts = daemon?.accounts ?? [];
+        const current = daemon?.account;
+        const scoped = AccountMatch.split(accounts, q);
+        const target = scoped?.accounts.length === 1 ? scoped.accounts[0] : current;
+        const text = scoped?.accounts.length === 1 ? scoped.rest : q;
+        const tag = a => accounts.length > 1 ? a.name + " · " : "";
+        const items = [];
+        if (text) {
+            items.push({
+                "name": "Ask Puck: " + text,
+                "icon": "material:send",
+                "comment": tag(target) + "The reply arrives as a notification",
+                "action": "ask:" + target?.id + ":" + text
+            }, {
+                "name": "New Puck conversation: " + text,
+                "icon": "material:edit_square",
+                "comment": tag(target) + "Start fresh, then ask",
+                "action": "new:" + target?.id + ":" + text
+            });
+        } else if (target && target.id !== current?.id) {
+            items.push({
+                "name": "Switch Puck to " + target.name,
+                "icon": "material:switch_account",
+                "comment": "Send Puck messages as " + target.name,
+                "action": "account:" + target.id
+            });
+        } else if (!q) {
+            items.push({
+                "name": "Open Puck chat",
+                "icon": "material:smart_toy",
+                "comment": tag(current) + "Quick-ask window with the latest reply",
+                "action": "quick"
+            });
+            for (const a of accounts.filter(a => a.id !== current?.id))
+                items.push({
+                    "name": "Switch Puck to " + a.name,
+                    "icon": "material:switch_account",
+                    "comment": "Send Puck messages as " + a.name,
+                    "action": "account:" + a.id
+                });
+            for (const m of (daemon?.messages ?? []).filter(m => m.role === "puck").slice(-3).reverse())
+                items.push({
+                    "name": m.text.split("\n")[0].replace(/[*_`#>]/g, "").slice(0, 120),
+                    "icon": "material:content_copy",
+                    "comment": tag(current) + "Copy Puck's reply",
+                    "action": "copy:" + m.text
+                });
+        }
+        return items.map((item, i) => Object.assign(item, {
+                "categories": ["Puck"],
+                "_preScored": 200000 - i
+            }));
+    }
+
+    function getItems(query) {
+        return (daemon ? puckItems(query) : []).concat(threadItems(query));
+    }
+
     function executeItem(item) {
-        if (!item?.action?.startsWith("open:"))
+        if (!item?.action)
             return;
-        const url = cfg("ampUrl", "https://ampcode.com").replace(/\/+$/, "") + "/threads/" + item.action.slice(5);
-        Quickshell.execDetached(cfg("openCommand", "xdg-open").split(/\s+/).concat([url]));
+        const [kind, ...rest] = item.action.split(":");
+        const data = rest.join(":");
+        switch (kind) {
+        case "open":
+            {
+                const url = cfg("ampUrl", "https://ampcode.com").replace(/\/+$/, "") + "/threads/" + data;
+                Quickshell.execDetached(cfg("openCommand", "xdg-open").split(/\s+/).concat([url]));
+                break;
+            }
+        case "new":
+        case "ask":
+            {
+                const sep = data.indexOf(":");
+                const acc = data.slice(0, sep);
+                if (kind === "new") {
+                    daemon?.setAccount(acc);
+                    daemon?.newChat();
+                }
+                daemon?.ask(data.slice(sep + 1), "launcher", acc);
+                break;
+            }
+        case "account":
+            daemon?.setAccount(data);
+            ToastService.showInfo("Puck", "Sending as " + daemon?.account.name);
+            break;
+        case "quick":
+            if (daemon)
+                daemon.quickOpen = true;
+            break;
+        case "copy":
+            Quickshell.execDetached(["dms", "cl", "copy", data]);
+            ToastService.showInfo("Puck", "Reply copied");
+            break;
+        }
     }
 }

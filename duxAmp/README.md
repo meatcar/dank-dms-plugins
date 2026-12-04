@@ -1,7 +1,7 @@
 # Dux Amp
 
-Talk to [Amp](https://ampcode.com)'s Puck from DankMaterialShell without opening Amp.
-`puck_bridge.py` (Python stdlib only) signs in with OAuth and calls the `puck` tool on
+[Amp](https://ampcode.com) in Dux Shell: ask Puck from the bar, launcher, dash, or desktop,
+and jump to any Amp thread from the launcher. `puck_bridge.py` (Python stdlib only) signs in with OAuth and calls the `puck` tool on
 Amp's MCP server (`https://ampcode.com/mcp`).
 
 ## Surfaces
@@ -9,7 +9,7 @@ Amp's MCP server (`https://ampcode.com/mcp`).
 | Surface      | Open it                                    | Notes                                                         |
 | ------------ | ------------------------------------------ | ------------------------------------------------------------- |
 | Bar pill     | click; `dms ipc call widget toggle duxAmp` | chat popout; count of working threads. Right-click: quick ask |
-| Launcher     | `:puck your question`                      | the reply arrives as a notification; recent replies copy      |
+| Launcher     | `:amp your question`                       | Ask Puck (reply as a notification), or open a matching thread |
 | Quick ask    | `dms ipc call duxAmp quick`                | Spotlight-style overlay with the last exchange                |
 | Dash tab     | `dms ipc call dash open plugin_duxAmp`     | threads Puck started, then full chat history                  |
 | Desktop card | add the Dux Amp desktop widget             | compact chat on the wallpaper                                 |
@@ -59,17 +59,30 @@ Tested live in December 2026:
   finds threads by parent instead.
 - Puck cannot start threads on runners, only orbs.
 
+## Thread list
+
+`:amp` also lists your threads and Puck conversations from the Amp CLI (`amp threads list`
+and `amp threads search "author:me puck:true archived:false"`), newest first. Each row shows
+the account's color, the repository or Puck, and the last update. Enter opens
+`https://ampcode.com/threads/<id>` with `xdg-open`. Type to filter; the first rows always ask
+Puck what you typed.
+
+```kdl
+Mod+T { spawn "dms" "ipc" "call" "launcher" "openQuery" ":amp "; }
+```
+
 ## Accounts
 
 Add accounts in the plugin settings and click a swatch to pick its color. Each one signs in on its own and keeps its
 own chat. The active account's color tints the bar icon, the account chips, and the quick-ask
-border. Switch with the chips, Ctrl+Tab in any Puck text field, `:puck` → "Switch to …", or
-`dms ipc call duxAmp account work` / `nextAccount`. In `:puck`, a first word that names an
-account sends one message on it without switching (`:puck wrk deploy status?`); "As Work: …"
-does the same from the list. Sign-in uses whichever Amp account your browser is
-signed in to.
+border. Switch with the chips, Ctrl+Tab in any Puck text field, `:amp` → "Switch Puck to …", or
+`dms ipc call duxAmp account work` / `nextAccount`. In `:amp`, a first word that names an
+account filters the thread list to it and sends one Puck message on it without switching
+(`:amp wrk deploy status?`). It matches a prefix or the letters in order (`p`, `pers`, `wrk`).
+Sign-in uses whichever Amp account your browser is signed in to.
 
-The [Amp](../amp) launcher (`:amp`) reads the same accounts.
+An account's token command prints an Amp access token (`AMP_API_KEY`) for the thread list,
+such as `secret-tool lookup amp work`. Without one, the CLI's active account is used.
 
 Niri binds:
 

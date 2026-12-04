@@ -1,4 +1,6 @@
 import QtQuick
+import qs.Common
+import qs.DCommon.Widgets
 import qs.Modules.Plugins
 
 PluginSettings {
@@ -7,6 +9,15 @@ PluginSettings {
     pluginId: "duxAmp"
 
     AccountsSetting {}
+
+    StyledText {
+        width: parent.width
+        topPadding: Theme.spacingM
+        text: "Puck"
+        font.pixelSize: Theme.fontSizeMedium
+        font.weight: Theme.fontWeightMedium
+        color: Theme.surfaceText
+    }
 
     StringSetting {
         settingKey: "apiTokenCommand"
@@ -41,5 +52,37 @@ PluginSettings {
         settingKey: "mcpUrl"
         label: "MCP endpoint"
         placeholder: "https://ampcode.com/mcp"
+    }
+
+    StyledText {
+        width: parent.width
+        topPadding: Theme.spacingM
+        text: "Thread list"
+        font.pixelSize: Theme.fontSizeMedium
+        font.weight: Theme.fontWeightMedium
+        color: Theme.surfaceText
+    }
+
+    StringSetting {
+        settingKey: "ampCommand"
+        label: "Amp CLI"
+        description: "Lists threads in the launcher"
+        placeholder: "amp"
+        defaultValue: "amp"
+    }
+
+    StringSetting {
+        settingKey: "openCommand"
+        label: "Open command"
+        description: "Gets the thread URL as its last argument"
+        placeholder: "xdg-open"
+        defaultValue: "xdg-open"
+    }
+
+    StringSetting {
+        settingKey: "ampUrl"
+        label: "Amp URL"
+        placeholder: "https://ampcode.com"
+        defaultValue: "https://ampcode.com"
     }
 }
