@@ -1,8 +1,8 @@
 {
   "id": "duxAmp",
   "name": "Dux Amp",
-  "description": "Amp in your shell: ask Puck from the bar, launcher, dash, or desktop, and jump to any Amp thread from the launcher",
-  "version": "0.7.0",
+  "description": "Ask Puck, Amp's assistant, from the bar, launcher, dash, or desktop, follow the threads it starts, and open any Amp thread with :amp",
+  "version": "0.7.1",
   "license": "MIT",
   "author": "meatcar",
   "icon": "smart_toy",

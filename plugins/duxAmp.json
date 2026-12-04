@@ -6,10 +6,11 @@
   "repo": "https://github.com/meatcar/dank-dms-plugins",
   "path": "duxAmp",
   "author": "meatcar",
-  "description": "Amp in your shell: ask Puck from the bar, launcher, dash, or desktop, and jump to any Amp thread from the launcher",
+  "description": "Ask Puck, Amp's assistant, from the bar, launcher, dash, or desktop, follow the threads it starts, and open any Amp thread with :amp",
   "dependencies": ["amp", "python3", "notify-send", "xdg-open"],
   "compositors": ["any"],
   "distro": ["any"],
   "requires_dms": ">=2.0.0",
-  "license": "MIT"
+  "license": "MIT",
+  "screenshot": "https://raw.githubusercontent.com/meatcar/dank-dms-plugins/main/duxAmp/screenshots/bar.png"
 }

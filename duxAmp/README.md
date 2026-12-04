@@ -1,8 +1,25 @@
 # Dux Amp
 
-[Amp](https://ampcode.com) in Dux Shell: ask Puck from the bar, launcher, dash, or desktop,
-and jump to any Amp thread from the launcher. `puck_bridge.py` (Python stdlib only) signs in with OAuth and calls the `puck` tool on
-Amp's MCP server (`https://ampcode.com/mcp`).
+[Amp](https://ampcode.com) in your shell. Ask Puck, Amp's assistant, from the bar, launcher,
+dash, or desktop; follow the threads Puck starts; and jump to any Amp thread with `:amp`.
+
+![Puck chat in the bar](https://raw.githubusercontent.com/meatcar/dank-dms-plugins/main/duxAmp/screenshots/bar.png)
+
+- **Puck everywhere**: bar popout, Spotlight-style quick ask, Dash tab, and desktop card.
+- **`:amp` in the launcher**: ask Puck, or open any of your threads and Puck conversations.
+- **Thread tracking**: see which threads Puck started are working, get notified when they
+  finish, and reply or steer them from the Dash.
+- **Several Amp accounts**, each with its own color and chat.
+
+| Launcher                                                                                                          | Dash                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| ![:amp launcher](https://raw.githubusercontent.com/meatcar/dank-dms-plugins/main/duxAmp/screenshots/launcher.png) | ![Puck Dash tab](https://raw.githubusercontent.com/meatcar/dank-dms-plugins/main/duxAmp/screenshots/dash.png) |
+
+## Requirements
+
+Dux Shell 2.0 or later, the [`amp` CLI](https://ampcode.com/docs) for the thread
+list, `python3`, `notify-send`, and `xdg-open`. `puck_bridge.py` (Python stdlib only) signs
+in with OAuth and calls the `puck` tool on Amp's MCP server (`https://ampcode.com/mcp`).
 
 ## Surfaces
 
