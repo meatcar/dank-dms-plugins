@@ -2,7 +2,7 @@
 
 ```
 flake.nix          # inputs only
-nix/flake-modules/ # flake parts: devshell.nix, treefmt.nix
+nix/flake-modules/ # flake parts: devshell.nix, treefmt.nix, screenshots.nix
 <pluginDir>/       # one plugin: plugin.json + *.qml (+ *.js, translations/)
 plugins/           # custom DMS registry: <id>.json per plugin (repo + path)
 ```
@@ -23,6 +23,7 @@ Read `CONTRIBUTING.md` before touching `scripts/`.
 - `sandbox-ipc <args>`: `dms ipc` against the sandboxed shell, e.g. `call plugins reload <id>`
 - `deploy [--live] [pluginDir...]`: symlink into the live shell (or restore the registry install)
 - `dms ipc call plugins reload <pluginId>`: hot-reload in the live shell after edits
+- `nix run .#screenshots`: regenerate README and registry screenshots (headless, fake data)
 
 ## Plugins
 

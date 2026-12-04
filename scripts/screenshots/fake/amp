@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+# NOTE: fake amp CLI for screenshots: threads list and threads search.
+import datetime as dt, json, os, sys
+
+acc = os.environ.get("AMP_API_KEY", "work")
+now = dt.datetime.now(dt.timezone.utc)
+ago = lambda m: (now - dt.timedelta(minutes=m)).isoformat().replace("+00:00", "Z")
+if "search" in sys.argv:
+    rows = {"work": [("T-019a3f00-1111-7000-8000-000000000001", "CI triage for dank-dms-plugins", 3)],
+            "personal": [("T-019a3d00-2222-7000-8000-000000000002", "Weekend climbing plan", 160)]}[acc]
+    print(json.dumps([{"id": i, "title": t, "updatedAt": ago(m)} for i, t, m in rows]))
+else:
+    rows = {"work": [("T-019a3f2e-7c41-7d1b-9e2a-5b1f0c3d8e21", "Fix qmlformat drift in duxAmp", "dank-dms-plugins", 2),
+                     ("T-019a3e70-3333-7000-8000-000000000003", "Merge the amp launcher into Dux Amp", "dank-dms-plugins", 42),
+                     ("T-019a3e10-4444-7000-8000-000000000004", "Add meeting-link detection for Webex", "dank-dms-plugins", 190),
+                     ("T-019a3c90-5555-7000-8000-000000000005", "Speed up khal polling", "dank-dms-plugins", 1500),
+                     ("T-019a3b20-6666-7000-8000-000000000006", "Migrate CI to nix flake check", "infra", 2900)],
+            "personal": [("T-019a3d40-7777-7000-8000-000000000007", "Home server backup script", "homelab", 300),
+                         ("T-019a3a10-8888-7000-8000-000000000008", "Niri config cleanup", "dotfiles", 4300)]}[acc]
+    print(json.dumps([{"id": i, "title": t, "tree": "file:///home/me/src/" + r, "updated": ago(m)} for i, t, r, m in rows]))

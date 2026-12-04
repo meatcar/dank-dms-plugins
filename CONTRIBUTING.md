@@ -44,6 +44,16 @@ dir for a parallel iteration.
 namespace is shared and why the runtime dir has the same path inside and out — both
 are annotated in `scripts/sandbox.sh`.
 
+## Screenshots
+
+`nix run .#screenshots` regenerates `<plugin>/screenshots/*.png` and
+`.github/assets/desktop.png`. It runs Dux Shell in headless sway with the fakes in
+`scripts/screenshots/fake` on `PATH`: `khal` places events relative to now, and `amp` and
+`puck` return canned threads and replies. A capture takes about 4 minutes; the call reminder needs real
+time to fire. Crop geometry is at the end of `scripts/screenshots/screenshots.sh`; change it
+when a surface moves. `SCREENSHOTS_KEEP=1` keeps the raw 1920×1200 captures.
+`nix build .#screenshots` runs shellcheck on the script; CI skips it.
+
 ## Checks
 
 `nix fmt`, `nix flake check`, and building the devshell (`nix develop -c true`, runs

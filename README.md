@@ -44,6 +44,7 @@ sandbox-ipc call plugins reload <id>     # talk to the sandboxed shell from the 
 deploy [pluginDir...]                    # put it in the live bar: symlink, enable, reload
 deploy --live [pluginDir...]             # back to the registry install (or unlink)
 dms ipc call plugins reload <id>         # live shell, after each edit
+nix run .#screenshots                    # regenerate README and registry screenshots
 ```
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for how the sandbox works and what it protects.

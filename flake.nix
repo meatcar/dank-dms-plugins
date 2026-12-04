@@ -11,6 +11,7 @@
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    dux-shell.url = "github:duxlabs-dev/dux-shell/stable"; # screenshots only
   };
 
   outputs =
@@ -21,6 +22,7 @@
         inputs.flake-root.flakeModule
         inputs.treefmt-nix.flakeModule
         ./nix/flake-modules/devshell.nix
+        ./nix/flake-modules/screenshots.nix
       ];
       systems = [ "x86_64-linux" ];
     };

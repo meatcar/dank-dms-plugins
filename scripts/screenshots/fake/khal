@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+# NOTE: fake khal for screenshots. Events sit relative to now; KHAL_SOON=<epoch> adds a call.
+import datetime as dt
+import json
+import os
+import sys
+
+args = sys.argv[1:]
+if args[:1] == ["printformats"]:
+    print("dateformat: 2013-12-21\ntimeformat: 21:45")
+    sys.exit(0)
+if args[:2] == ["list", "today"]:
+    print("Today")
+    sys.exit(0)
+
+now = dt.datetime.now().replace(second=0, microsecond=0)
+base = now.replace(minute=now.minute - now.minute % 15)
+
+
+def at(minutes):
+    return base + dt.timedelta(minutes=minutes)
+
+
+def day(offset, h, m):
+    return (now + dt.timedelta(days=offset)).replace(hour=h, minute=m)
+
+
+MEET = "https://meet.google.com/kfp-wqvz-ebn"
+ZOOM = "https://us02web.zoom.us/j/81234567890?pwd=duxdemo"
+TEAMS = "https://teams.microsoft.com/l/meetup-join/19%3ameeting_demo%40thread.v2/0"
+events = [
+    ("Standup", at(0), at(15), MEET, "#4f8cff", ""),
+    ("Design review: Dux Amp", at(30), at(75), ZOOM, "#c678dd", ""),
+    ("Focus: registry launch", at(90), at(180), "", "#98c379", ""),
+    ("1:1 with Sam", at(225), at(255), TEAMS, "#4f8cff", ""),
+    ("Climbing", at(480), at(570), "", "#e5c07b", "Basecamp Gym"),
+    ("Sprint planning", day(1, 10, 0), day(1, 11, 0), MEET, "#4f8cff", ""),
+    ("Lunch with Priya", day(1, 12, 30), day(1, 13, 30), "", "#e5c07b", "Café Pamenar"),
+    ("Dentist", day(1, 15, 30), day(1, 16, 15), "", "#e06c75", "Queen St W"),
+]
+if os.environ.get("KHAL_SOON"):
+    soon = dt.datetime.fromtimestamp(int(os.environ["KHAL_SOON"])).replace(second=0)
+    events.insert(1, ("Customer call: Acme onboarding", soon, soon + dt.timedelta(minutes=30), MEET, "#e06c75", ""))
+allday = [("Dux 2.1 release day", day(1, 0, 0), "#56b6c2")]
+
+fields = [args[i + 1] for i, a in enumerate(args) if a == "--json"]
+dates = [dt.date.fromisoformat(a) for a in args if a[:4].isdigit() and a[4:5] == "-"]
+start = dates[0] if dates else now.date()
+days = (dates[1] - start).days + 1 if len(dates) > 1 else 3
+for d in range(days):
+    date = start + dt.timedelta(days=d)
+    rows = []
+    for title, s, e, url, color, loc in events:
+        if s.date() == date:
+            rows.append({"title": title, "description": "", "start-date": s.date().isoformat(),
+                         "start-time": s.strftime("%H:%M"), "end-date": e.date().isoformat(),
+                         "end-time": e.strftime("%H:%M"), "all-day": "False", "location": loc,
+                         "url": url, "calendar-color": color})
+    for title, s, color in allday:
+        if s.date() == date:
+            rows.append({"title": title, "description": "", "start-date": s.date().isoformat(),
+                         "start-time": "", "end-date": s.date().isoformat(), "end-time": "",
+                         "all-day": "True", "location": "", "url": "", "calendar-color": color})
+    print(json.dumps([{k: r[k] for k in fields if k in r} for r in rows]))
