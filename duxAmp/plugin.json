@@ -1,8 +1,8 @@
 {
-  "id": "puck",
-  "name": "Puck",
+  "id": "duxAmp",
+  "name": "Dux Amp",
   "description": "Talk to Amp's Puck from the shell: bar chat, launcher, quick-ask overlay, dash tab, and desktop card",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "license": "MIT",
   "author": "meatcar",
   "icon": "smart_toy",

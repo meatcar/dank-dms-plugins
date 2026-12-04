@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs.Common
 import qs.Services
-import "../puck/AccountMatch.js" as AccountMatch
+import "../duxAmp/AccountMatch.js" as AccountMatch
 
 QtObject {
     id: root
@@ -53,9 +53,9 @@ QtObject {
         return String(pluginService?.loadPluginData(pluginId, key, dflt) || dflt).trim();
     }
 
-    // NOTE: accounts live in the Puck plugin so both share names and colors.
+    // NOTE: accounts live in the duxAmp plugin so both share names and colors.
     function accounts() {
-        const list = (pluginService?.loadPluginData("puck", "accounts", []) || []).filter(a => a?.name);
+        const list = (pluginService?.loadPluginData("duxAmp", "accounts", []) || []).filter(a => a?.name);
         return list.length > 0 ? list : [
             {
                 "name": "",

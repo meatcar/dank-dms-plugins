@@ -16,7 +16,7 @@ PanelWindow {
     color: Theme.withAlpha("black", 0.35)
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "dms:plugin:puck-quick"
+    WlrLayershell.namespace: "dms:plugin:duxAmp-quick"
 
     MouseArea {
         anchors.fill: parent

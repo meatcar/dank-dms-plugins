@@ -7,7 +7,7 @@ Lists come from the Amp CLI: `amp threads list` for threads and
 row shows the account's color, the repository or Puck, and the last update. Enter opens
 `https://ampcode.com/threads/<id>` with `xdg-open`.
 
-Accounts, colors, and token commands are shared with the [Puck](../puck) plugin, which must
+Accounts, colors, and token commands are shared with the [Dux Amp](../duxAmp) plugin, which must
 be installed next to this one; either plugin's settings page edits them. A token command
 prints an Amp access token (`AMP_API_KEY`) for that account, such as
 `secret-tool lookup amp work`. Without one, the CLI's active account is used.

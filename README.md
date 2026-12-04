@@ -18,7 +18,7 @@ dms registry add meatcar https://github.com/meatcar/dank-dms-plugins.git
 ## Plugins
 
 - [helloWorld](./helloWorld): smoke test, a greeting in the bar
-- [puck](./puck): talk to Amp's Puck from the bar, launcher (`:puck`), dash, and desktop
+- [duxAmp](./duxAmp): talk to Amp's Puck from the bar, launcher (`:puck`), dash, and desktop
 - [amp](./amp): fuzzy-pick Amp threads and Puck conversations from the launcher (`:amp`)
 - [calendarAgenda](./calendarAgenda): khal calendar events, meeting links, and call reminders
 

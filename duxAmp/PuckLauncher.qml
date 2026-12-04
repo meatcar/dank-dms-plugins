@@ -7,7 +7,7 @@ QtObject {
     id: root
 
     property var pluginService: null
-    property string pluginId: "puck"
+    property string pluginId: "duxAmp"
     readonly property var daemon: PluginService.pluginDaemonInstances[pluginId] ?? null
 
     function getItems(query) {

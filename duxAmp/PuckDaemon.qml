@@ -8,7 +8,7 @@ Item {
     id: root
 
     property var pluginService: null
-    property string pluginId: "puck"
+    property string pluginId: "duxAmp"
 
     property var accounts: []
     property string accountId: ""
@@ -360,7 +360,7 @@ Item {
     }
 
     IpcHandler {
-        target: "puck"
+        target: "duxAmp"
 
         function ask(text: string): string {
             return root.ask(text, "ipc") ? "queued" : "empty";

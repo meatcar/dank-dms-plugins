@@ -1,6 +1,6 @@
 import QtQuick
 import qs.Modules.Plugins
-import "../puck"
+import "../duxAmp"
 
 PluginSettings {
     id: root

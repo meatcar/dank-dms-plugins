@@ -1,4 +1,4 @@
-# Puck
+# Dux Amp
 
 Talk to [Amp](https://ampcode.com)'s Puck from DankMaterialShell without opening Amp.
 `puck_bridge.py` (Python stdlib only) signs in with OAuth and calls the `puck` tool on
@@ -6,15 +6,15 @@ Amp's MCP server (`https://ampcode.com/mcp`).
 
 ## Surfaces
 
-| Surface      | Open it                                  | Notes                                                         |
-| ------------ | ---------------------------------------- | ------------------------------------------------------------- |
-| Bar pill     | click; `dms ipc call widget toggle puck` | chat popout; count of working threads. Right-click: quick ask |
-| Launcher     | `:puck your question`                    | the reply arrives as a notification; recent replies copy      |
-| Quick ask    | `dms ipc call puck quick`                | Spotlight-style overlay with the last exchange                |
-| Dash tab     | `dms ipc call dash open plugin_puck`     | threads Puck started, then full chat history                  |
-| Desktop card | add the Puck desktop widget              | compact chat on the wallpaper                                 |
+| Surface      | Open it                                    | Notes                                                         |
+| ------------ | ------------------------------------------ | ------------------------------------------------------------- |
+| Bar pill     | click; `dms ipc call widget toggle duxAmp` | chat popout; count of working threads. Right-click: quick ask |
+| Launcher     | `:puck your question`                      | the reply arrives as a notification; recent replies copy      |
+| Quick ask    | `dms ipc call duxAmp quick`                | Spotlight-style overlay with the last exchange                |
+| Dash tab     | `dms ipc call dash open plugin_duxAmp`     | threads Puck started, then full chat history                  |
+| Desktop card | add the Dux Amp desktop widget             | compact chat on the wallpaper                                 |
 
-Other IPC: `dms ipc call puck ask "text"`, `newChat`, `login`, `status`, `threads`,
+Other IPC: `dms ipc call duxAmp ask "text"`, `newChat`, `login`, `status`, `threads`,
 `reply 1 "text"`, `steer 1 "text"`.
 
 ## Threads Puck starts
@@ -31,7 +31,7 @@ The API needs a personal access token (Amp Settings → Access Tokens) with the 
 `amp.api:threads:write`, `amp.api:threads.meta:read`, and `amp.api:threads.contents:read`.
 Set a command that prints it, for example `op read op://…`, as "Threads API token command" on
 each account, or in the plugin setting of the same name when there are no accounts. The
-token is cached in `~/.local/state/puck-dms/threads.json` (mode 0600) and fetched again on a
+token is cached in `~/.local/state/dux-amp/threads.json` (mode 0600) and fetched again on a
 401 or when the command changes.
 
 The plugin follows only threads whose parent is a Puck conversation that this plugin sent
@@ -64,7 +64,7 @@ Tested live in December 2026:
 Add accounts in the plugin settings and click a swatch to pick its color. Each one signs in on its own and keeps its
 own chat. The active account's color tints the bar icon, the account chips, and the quick-ask
 border. Switch with the chips, Ctrl+Tab in any Puck text field, `:puck` → "Switch to …", or
-`dms ipc call puck account work` / `nextAccount`. In `:puck`, a first word that names an
+`dms ipc call duxAmp account work` / `nextAccount`. In `:puck`, a first word that names an
 account sends one message on it without switching (`:puck wrk deploy status?`); "As Work: …"
 does the same from the list. Sign-in uses whichever Amp account your browser is
 signed in to.
@@ -74,8 +74,8 @@ The [Amp](../amp) launcher (`:amp`) reads the same accounts.
 Niri binds:
 
 ```kdl
-Mod+P { spawn "dms" "ipc" "call" "puck" "quick"; }
-Mod+Shift+P { spawn "dms" "ipc" "call" "puck" "nextAccount"; }
+Mod+P { spawn "dms" "ipc" "call" "duxAmp" "quick"; }
+Mod+Shift+P { spawn "dms" "ipc" "call" "duxAmp" "nextAccount"; }
 ```
 
 ## Dictation
@@ -86,5 +86,5 @@ as Handy's) types into the Puck text field. Edit, then press Enter to send.
 ## Sign-in
 
 The first message asks you to sign in in the browser. Tokens are in
-`~/.local/state/puck-dms/state.json` (mode 0600). The default OAuth client is Amp CLI's
+`~/.local/state/dux-amp/state.json` (mode 0600). The default OAuth client is Amp CLI's
 public client; set your own client ID metadata URL in the plugin settings to change it.

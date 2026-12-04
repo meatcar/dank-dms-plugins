@@ -38,7 +38,7 @@ STATE_PATH = os.path.join(
     os.environ.get("PUCK_STATE_DIR")
     or os.path.join(
         os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
-        "puck-dms",
+        "dux-amp",
     ),
     os.environ.get("PUCK_ACCOUNT", ""),
     "state.json",
@@ -325,7 +325,7 @@ class Mcp:
             {
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {},
-                "clientInfo": {"name": "puck-dms", "version": "0.1.0"},
+                "clientInfo": {"name": "dux-amp", "version": "0.1.0"},
             },
         )
         self.post({"jsonrpc": "2.0", "method": "notifications/initialized"})

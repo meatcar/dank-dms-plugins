@@ -15,14 +15,14 @@ Column {
     width: parent.width
     spacing: Theme.spacingM
 
-    // NOTE: both the puck and amp settings pages edit Puck's "accounts" key.
+    // NOTE: both the duxAmp and amp settings pages edit duxAmp's "accounts" key.
     function load() {
-        items = PluginService.loadPluginData("puck", "accounts", []) || [];
+        items = PluginService.loadPluginData("duxAmp", "accounts", []) || [];
     }
 
     function save(next) {
         items = next;
-        PluginService.savePluginData("puck", "accounts", next);
+        PluginService.savePluginData("duxAmp", "accounts", next);
     }
 
     function setColor(index, color) {
@@ -74,7 +74,7 @@ Column {
         target: PluginService
 
         function onPluginDataChanged(id) {
-            if (id === "puck")
+            if (id === "duxAmp")
                 root.load();
         }
     }
