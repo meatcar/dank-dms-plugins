@@ -6,10 +6,11 @@
   "repo": "https://github.com/meatcar/dank-dms-plugins",
   "path": "calendarAgenda",
   "author": "meatcar",
-  "description": "Upcoming khal events and a two-day agenda for bars, docks, desktop, Dash, and Control Center, with meeting links and call reminders",
+  "description": "Countdowns to your next khal events, one-click Join, and call reminders, in bars, docks, desktop, Dash, Control Center, and the launcher",
   "dependencies": ["khal", "notify-send", "xdg-open"],
   "compositors": ["any"],
   "distro": ["any"],
   "requires_dms": ">=2.0.0",
-  "license": "MIT"
+  "license": "MIT",
+  "screenshot": "https://raw.githubusercontent.com/meatcar/dank-dms-plugins/main/calendarAgenda/screenshots/bar.png"
 }
