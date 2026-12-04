@@ -3,9 +3,17 @@
 meatcar's plugins for [Dux Shell](https://github.com/duxlabs-dev/dux-shell), formerly
 DankMaterialShell. Requires Dux Shell 2.0 or later; the command and service remain `dms`.
 
-One plugin per top-level directory. Each directory holds its own `plugin.json` and is
-published to the [plugin registry](https://github.com/AvengeMedia/dms-plugin-registry)
-as a monorepo entry (`repo` + `path`).
+One plugin per top-level directory, each with its own `plugin.json`.
+
+## Install
+
+This repo is a [custom registry](https://duxlabs.dev/docs/dms/plugins-overview#custom-registries):
+`plugins/*.json` lists each plugin as a monorepo entry (`repo` + `path`). Add it, then
+install from Settings → Plugins → Browse:
+
+```sh
+dms registry add meatcar https://github.com/meatcar/dank-dms-plugins.git
+```
 
 ## Plugins
 

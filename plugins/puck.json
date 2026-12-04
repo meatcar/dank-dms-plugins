@@ -1,0 +1,15 @@
+{
+  "id": "puck",
+  "name": "Puck",
+  "capabilities": ["dankbar-widget", "launcher", "daemon", "desktop-widget", "dash-tab"],
+  "category": "productivity",
+  "repo": "https://github.com/meatcar/dank-dms-plugins",
+  "path": "puck",
+  "author": "meatcar",
+  "description": "Talk to Amp's Puck from the shell: bar chat, launcher, quick-ask overlay, dash tab, and desktop card",
+  "dependencies": ["python3", "notify-send", "xdg-open"],
+  "compositors": ["any"],
+  "distro": ["any"],
+  "requires_dms": ">=1.7.0",
+  "license": "MIT"
+}

@@ -4,6 +4,7 @@
 flake.nix          # inputs only
 nix/flake-modules/ # flake parts: devshell.nix, treefmt.nix
 <pluginDir>/       # one plugin: plugin.json + *.qml (+ *.js, translations/)
+plugins/           # custom DMS registry: <id>.json per plugin (repo + path)
 ```
 
 Read `CONTRIBUTING.md` before touching `scripts/`.
@@ -26,6 +27,7 @@ Read `CONTRIBUTING.md` before touching `scripts/`.
 ## Plugins
 
 - `plugin.json` `id` is camelCase and equals the registry entry `id`; `name` must match too.
+- Keep `plugins/<id>.json` in sync with `plugin.json`: `description`, `capabilities`, `requires_dms`.
 - Root component by `type`: widget/daemon `PluginComponent`, desktop `DesktopPluginComponent`,
   launcher `QtObject`. Import only `qs.Common`, `qs.Services`, `qs.DCommon.Widgets`, `qs.Widgets`, `qs.Modules.Plugins`.
   Use `D*` widgets from `qs.DCommon.Widgets`; `Dank*` wrappers are deprecated in Dux Shell 2.0.

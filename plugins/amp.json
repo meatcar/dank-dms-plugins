@@ -1,0 +1,15 @@
+{
+  "id": "amp",
+  "name": "Amp",
+  "capabilities": ["launcher"],
+  "category": "productivity",
+  "repo": "https://github.com/meatcar/dank-dms-plugins",
+  "path": "amp",
+  "author": "meatcar",
+  "description": "Fuzzy-pick an Amp thread or Puck conversation from the launcher and open it, across colored Amp accounts",
+  "dependencies": ["amp", "xdg-open"],
+  "compositors": ["any"],
+  "distro": ["any"],
+  "requires_dms": ">=1.7.0",
+  "license": "MIT"
+}
