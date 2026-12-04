@@ -30,7 +30,8 @@ Read `CONTRIBUTING.md` before touching `scripts/`.
 - `plugin.json` `id` is camelCase and equals the registry entry `id`; `name` must match too.
 - Keep `plugins/<id>.json` in sync with `plugin.json`: `description`, `capabilities`, `requires_dms`.
 - Root component by `type`: widget/daemon `PluginComponent`, desktop `DesktopPluginComponent`,
-  launcher `QtObject`. Import only `qs.Common`, `qs.Services`, `qs.DCommon.Widgets`, `qs.Widgets`, `qs.Modules.Plugins`.
+  launcher `QtObject`. Import only `qs.Common`, `qs.Services`, `qs.DCommon.Widgets`, `qs.Widgets`, `qs.Modules.Plugins`,
+  and in settings pages `qs.Modules.Settings.Widgets` (`SettingsGroup`, `SettingsRow`, … as in DMS's own settings).
   Use `D*` widgets from `qs.DCommon.Widgets`; `Dank*` wrappers are deprecated in Dux Shell 2.0.
 - Bump `version` in `plugin.json` with every user-visible change.
 - Docs: https://danklinux.com/docs/dankmaterialshell/plugin-development
