@@ -2,7 +2,7 @@
   "id": "calendarAgenda",
   "name": "Calendar Agenda",
   "description": "Countdowns to your next khal events, one-click Join, and call reminders, in bars, docks, desktop, Dash, Control Center, and the launcher",
-  "version": "0.16.2",
+  "version": "0.16.3",
   "license": "MIT",
   "author": "meatcar",
   "icon": "calendar_month",

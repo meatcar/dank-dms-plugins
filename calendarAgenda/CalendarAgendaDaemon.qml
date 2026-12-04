@@ -126,7 +126,7 @@ Item {
             required property string summary
             required property string body
 
-            command: ["notify-send", "--urgency=critical", "--app-name=Calendar Agenda", "--icon=calendar_month", "--action=join=Join call", "--wait", summary, body]
+            command: ["notify-send", "--urgency=critical", "--app-name=Calendar Agenda", "--icon=material:calendar_month", "--action=join=Join call", "--wait", summary, body]
 
             stdout: StdioCollector {
                 onStreamFinished: {
