@@ -38,3 +38,21 @@ Read `CONTRIBUTING.md` before touching `scripts/`.
 ## Nix
 
 - Formatters (`treefmt-nix`): `nixfmt`, `deadnix`+`statix` (lint), `shfmt`, `oxfmt`, `qmlformat`.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on meatcar/dank-dms-plugins. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five defaults. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. See `docs/agents/domain.md`.
+
+### Delivery
+
+Done when pushed to main; ask before pushing (public repo). See `docs/agents/delivery.md`.
