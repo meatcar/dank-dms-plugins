@@ -1,0 +1,7 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>meatcar/renovate-config",
+    "local>meatcar/dank-dms-plugins//.agents/sandbox/renovate.jsonc",
+  ],
+}
