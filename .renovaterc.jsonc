@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "github>meatcar/renovate-config",
+    "github>meatcar/renovate-config", "github>meatcar/renovate-config:automerge",
     "local>meatcar/dank-dms-plugins//.agents/sandbox/renovate.jsonc",
   ],
 }
